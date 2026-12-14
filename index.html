@@ -516,7 +516,7 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
 
 // ===== nuevos =====
 // ===== Manivela-biela-manivela (cuadrilátero articulado) =====
-const MBM={paralelas:{d:150,r:30,D:80},cuadri:{r1:25,L:120,r2:70,d:110},doble:{r1:60,L:90,r2:75,d:30}};
+const MBM={paralelas:{d:150,r:30,D:80},cuadri:{r1:25,L:120,r2:70,d:110},doble:{r1:80,L:90,r2:60,d:30}};
 def({id:'mbm',name:'Manivela-biela-manivela',sub:'Giro → giro o balanceo',
   desc:'Dos manivelas con ejes fijos unidas por una biela forman un cuadrilátero articulado. Con manivelas iguales y la biela igual a la distancia entre ejes (paralelas) la salida gira exactamente igual que la motriz: así se unen las ruedas de una locomotora. Si la manivela motriz es la barra más corta, la de salida solo puede balancearse (manivela-balancín: limpiaparabrisas, máquina de coser). Si la más corta es la distancia entre ejes, las dos manivelas dan la vuelta completa, pero la de salida va a velocidad variable (doble manivela). Para que la motriz pueda girar entera, la barra más corta más la más larga no pueden sumar más que las otras dos (ley de Grashof): por eso los controles no dejan elegir medidas imposibles.',
   formula:'Grashof: corta + larga ≤ suma de las otras dos<br>Paralelas: r₁ = r₂ y biela = d → giran igual',
@@ -532,10 +532,10 @@ def({id:'mbm',name:'Manivela-biela-manivela',sub:'Giro → giro o balanceo',
     {k:'r2',l:'Manivela de salida r₂',type:'num',min:10,max:150,step:1,v:70,u:'mm',show:p=>p.modo==='cuadri'}],
   valid(p){if(p.modo==='paralelas')return p.D>=2*p.r+16&&p.D<=p.d-10;
     const v=[p.r1,p.L,p.r2,p.d],b=v.slice().sort((x,y)=>x-y);if(b[0]+b[3]>b[1]+b[2]-3)return false;
-    return(p.r1<Math.min(p.d,p.L,p.r2))||(p.d<Math.min(p.r1,p.L,p.r2))},
+    return(p.r1<=Math.min(p.d,p.L,p.r2))||(p.d<=Math.min(p.r1,p.L,p.r2))},
   fix(p){for(const k in MBM.paralelas)if(p[k]===undefined)p[k]=MBM.paralelas[k];if(!this.valid(p))Object.assign(p,MBM[p.modo])},
   calc(p){const par=p.modo==='paralelas',c=par?{par,r1:p.r,r2:p.r,L:p.d,d:p.d,Rd:p.D/2}:{par,r1:p.r1,r2:p.r2,L:p.L,d:p.d};
-    c.dbl=!par&&p.d<Math.min(p.r1,p.L,p.r2);c.rot=par||c.dbl;c.tipo=par?'Paralelas (giran igual)':c.dbl?'Doble manivela (las dos giran)':'Manivela-balancín';
+    c.dbl=!par&&p.d<=Math.min(p.r1,p.L,p.r2);c.rot=par||c.dbl;c.tipo=par?'Paralelas (giran igual)':c.dbl?'Doble manivela (las dos giran)':'Manivela-balancín';
     let mn=1e9,mx=-1e9;for(let i=0;i<360;i++){const s=this.state(p,c,i/360*TAU);mn=Math.min(mn,s.psi);mx=Math.max(mx,s.psi)}c.mn=mn;c.mx=mx;
     c.reach=Math.max(c.r1,c.r2,c.Rd||0);return c},
   state(p,c,th){const ax=c.r1*Math.cos(th),ay=c.r1*Math.sin(th);let bx,by,psi;
