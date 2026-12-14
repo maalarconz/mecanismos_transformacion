@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mecanismos de transformación</title>
+<script>
+// GitHub Pages sirve esta página para cualquier dirección que no existe.
+// …/mecanismos_transformacion/leva se convierte en …/mecanismos_transformacion/?m=leva
+(function(){
+  var p=location.pathname, m=p.match(/^(.*\/)([^\/]+?)\/?$/);
+  if(m && !/[?&]m=/.test(location.search) && /^[\w\-]+$/.test(m[2])){
+    location.replace(m[1]+'?m='+m[2].toLowerCase()+location.hash);
+  }
+})();
+</script>
+</head>
+<body style="font-family:sans-serif;padding:2em">
+<p>No se ha encontrado esta página. <a href="./">Ir al simulador de mecanismos</a></p>
+</body>
+</html>
