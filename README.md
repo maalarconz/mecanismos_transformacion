@@ -13,7 +13,7 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 | **Cigüeñal** | Giro ⇄ vaivén de varios émbolos | 1, 2, 3, 4 o 6 cilindros, radio del codo, biela, diámetro (calcula la cilindrada) |
 | **Manivela-biela-manivela** | Giro → giro o balanceo | Paralelas (distancia entre ejes, radio y diámetro de los discos) o cuadrilátero (manivela-balancín o doble manivela); los controles solo admiten medidas que cumplen la ley de Grashof |
 | **Yugo escocés** | Giro → vaivén armónico | Radio del tetón |
-| **Piñón-cremallera** | Giro ⇄ movimiento rectilíneo | Dientes, módulo, recorrido |
+| **Piñón-cremallera** | Giro ⇄ movimiento rectilíneo | Dientes, módulo, recorrido; al final del recorrido se para o los últimos dientes (con muelle) saltan |
 | **Tornillo-tuerca** | Giro → movimiento rectilíneo lento | Paso, número de entradas, recorrido |
 | **Cruz de Malta** | Giro continuo → giro intermitente | Número de ranuras (3–8), distancia entre ejes |
 | **Trinquete** | Vaivén de una palanca → giro en un solo sentido | Dientes, amplitud de la palanca, radio |

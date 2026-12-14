@@ -393,27 +393,39 @@ def({id:'yugo',name:'Yugo escocés',sub:'Giro → movimiento rectilíneo alterna
 });
 
 def({id:'cremallera',name:'Piñón-cremallera',sub:'Giro ⇄ movimiento rectilíneo',
-  desc:'Un piñón (rueda dentada) engrana con una cremallera, que es una barra con dientes. Cuando el piñón gira, la cremallera avanza en línea recta; si la cremallera se empuja, el piñón gira. Por cada vuelta del piñón la cremallera avanza tantos dientes como tiene el piñón. Aquí el motor cambia de sentido al llegar al final del recorrido. Se usa en la dirección de los coches, puertas correderas y taladros de columna.',
+  desc:'Un piñón (rueda dentada) engrana con una cremallera, que es una barra con dientes. Cuando el piñón gira, la cremallera avanza en línea recta; si la cremallera se empuja, el piñón gira. Por cada vuelta del piñón la cremallera avanza tantos dientes como tiene el piñón. Al final del recorrido hay dos soluciones: que el motor se pare, o que los últimos dientes de la cremallera vayan sobre muelles, de modo que el piñón puede seguir girando en el mismo sentido: los dientes se hunden, saltan y la cremallera no avanza más (como en algunos juguetes y cerraduras). Se usa en la dirección de los coches, puertas correderas y taladros de columna.',
   formula:'Avance por vuelta = π · m · Z<br>v = π · m · Z · n / 60',
-  gy:'Posición de la cremallera (mm)',per:(p,c)=>2*p.S/c.r,
-  params:[{k:'Z',l:'Dientes del piñón Z',type:'num',min:8,max:40,step:1,v:16,u:''},
+  hist:true,gy:'Posición de la cremallera (mm) en los últimos 8 s',hrange:(p,c)=>[0,p.S],
+  params:[{k:'fin',l:'Al llegar al final',type:'seg',v:'muelle',opts:[['parar','Se para'],['muelle','Dientes con muelle']]},
+    {k:'ini',type:'btn',label:()=>'⟲ Volver al inicio',act:()=>{S.R={t:S.R.t||0};S.hist=[]}},
+    {k:'Z',l:'Dientes del piñón Z',type:'num',min:8,max:40,step:1,v:16,u:''},
     {k:'m',l:'Módulo m',type:'num',min:2,max:5,step:0.5,v:3,u:'mm'},
     {k:'S',l:'Recorrido de la cremallera',type:'num',min:60,max:300,step:10,v:160,u:'mm'}],
-  calc(p){const r=p.m*p.Z/2,pp=PI*p.m,half=p.S/2+r+3*pp,n=Math.ceil(2*half/pp)+1,k0=Math.ceil(half/pp);return{r,pp,rack:rackPts(p.m,n,-pp/2-k0*pp,p.m*4)}},
-  state(p,c,th){const X=tri(th*c.r+p.S/2,p.S)-p.S/2;return{X,a:-PI/2+X/c.r,s:X+p.S/2}},
-  bounds(p,c){const L=p.S+2*c.r+6*c.pp;return[-L/2-20,-p.m*4-40,L/2+20,2*c.r+p.m+40]},
-  read(p,c,st,v){const av=PI*p.m*p.Z;return{lbl:'Avance por vuelta del piñón',big:[fmt(av),'mm'],facts:[['Diámetro primitivo',fmt(p.m*p.Z)+' mm'],['Paso de la cremallera',fmt(c.pp,2)+' mm'],['Velocidad de la cremallera',fmt(av*S.rpm/60)+' mm/s'],['Posición actual',fmt(st.s)+' mm'],['Vueltas en todo el recorrido',fmt(p.S/av,2)]]}},
-  draw(g,p,c,st){const L=p.S+2*c.r+6*c.pp,yb=-p.m*4;g.fixed(-L/2-10,yb-16,L/2+10,yb-6);
-    for(const x of[-c.r-30,c.r+30]){g.circ(x,yb-1,4.5,C.steel2)}
-    g.shape(movePts(c.rack,st.X,0),C.steel,[],C.ink,1);g.shape(rotPts(gearPts(p.Z,p.m),st.a,0,c.r),C.brass,[[0,c.r,6]],C.ink,1);g.circ(0,c.r,6,C.steel);
-    const[kx,ky]=rot(c.r*0.6,0,st.a);g.circ(kx,ky+c.r,3,C.ink,null);
-    g.rarrow(0,c.r,Math.min(c.r*0.55,24),Math.sign(st.dv||1),C.motor);g.arrow(st.X-30,yb-30,st.X+30,yb-30,C.out,true);
-    g.text(c.r+p.m+10,c.r+c.r*0.7,'Piñón',{al:'left',c:C.ink});g.text(st.X,yb-44,'Cremallera',{c:C.out})},
-  b3(H,p,c){const L=p.S+2*c.r+6*c.pp,yb=-p.m*4;H.board(this.bounds(p,c),-30);H.box(-L/2-10,yb-16,L/2+10,yb-6,-30,14,'frame');
-    for(const x of[-c.r-30,c.r+30])H.cylZ(4.5,-14,14,x,yb-1,'steel2');H.box(-14,c.r-6,14,c.r+6,-30,-14,'frame');
-    const g=H.group();g.position.y=c.r;H.ext(gearPts(p.Z,p.m),18,[[0,0,5]],0,'brass',g);H.cylZ(3,9,11,c.r*0.6,0,'dark',g);H.cylZ(5,-30,16,0,0,'steel',g);
-    const rk=H.group();H.ext(c.rack,18,[],0,'out',rk);
-    return{upd:st=>{g.rotation.z=st.a;rk.position.x=st.X}}}
+  calc(p){const r=p.m*p.Z/2,pp=PI*p.m,klo=Math.ceil((-p.S/2-pp/2)/pp-0.5),khi=Math.floor((p.S/2+pp/2)/pp-0.5),teeth=[];
+    for(let k=klo;k<=khi;k++)teeth.push({xc:(k+0.5)*pp,spr:k<=klo+1||k>=khi-1});
+    const L0=-p.S/2-r-2*pp,L1=p.S/2+r+2*pp,t=0.364*p.m;
+    return{r,pp,teeth,L0,L1,H:p.m*5,tooth:xc=>[[xc-pp/4-1.25*t,-1.25*p.m],[xc-pp/4+t,p.m],[xc+pp/4-t,p.m],[xc+pp/4+1.25*t,-1.25*p.m]],gp:gearPts(p.Z,p.m)}},
+  tick(p,c,dth,dt){const R=S.R;if(R.X===undefined){R.X=-p.S/2;R.ph=R.X/c.r;R.o=0}R.X=clamp(R.X,-p.S/2,p.S/2);
+    if(dt){R.t=(R.t||0)+dt;const dx=c.r*dth;let nx=R.X+dx,over=0;if(nx>p.S/2){over=nx-p.S/2;nx=p.S/2}else if(nx<-p.S/2){over=nx+p.S/2;nx=-p.S/2}
+      R.ph+=dth;if(over&&p.fin==='parar')R.ph-=over/c.r;R.o=over&&p.fin==='muelle'?R.o+over:0;R.dx=(nx-R.X)/dt;R.X=nx;histPush(null,R.X+p.S/2)}},
+  state(p,c){const R=S.R,X=R.X??-p.S/2,ph=R.ph??X/c.r,a=-PI/2+ph,end=Math.abs(Math.abs(X)-p.S/2)<1e-6;
+    const gp=rotPts(c.gp,a,-X,c.r),dy=c.teeth.map(t=>{if(!t.spr)return 0;let mn=1e9;for(const[x,y]of gp)if(Math.abs(x-t.xc)<c.pp/4+0.6*p.m&&y<mn)mn=y;return clamp(Math.min(0,mn-p.m-0.2),-2.4*p.m,0)});
+    return{X,a,dy,end,s:X+p.S/2,state:!end?'avanzando':p.fin==='parar'?'parada al final':'el piñón salta en los muelles'}},
+  bounds(p,c){const L=c.L1+p.S/2;return[-L-15,-p.m*5-40,L+15,2*c.r+p.m+40]},
+  read(p,c,st){const av=PI*p.m*p.Z;return{lbl:'Avance por vuelta del piñón',big:[fmt(av),'mm'],facts:[['Diámetro primitivo',fmt(p.m*p.Z)+' mm'],['Paso de la cremallera',fmt(c.pp,2)+' mm'],['Velocidad de la cremallera',fmt(st.end?0:av*S.rpm/60)+' mm/s'],['Posición',fmt(st.s)+' de '+p.S+' mm'],['Estado',st.state]]}},
+  draw(g,p,c,st){const L=2*(c.L1+p.S/2),yb=-c.H,X=st.X;g.fixed(-L/2-10,yb-16,L/2+10,yb-6);for(const x of[-c.r-c.pp,c.r+c.pp])g.circ(x,yb-1,4.5,C.steel2);
+    g.rect(c.L0+X,yb,c.L1+X,-1.25*p.m,C.out,C.ink,1);
+    c.teeth.forEach((t,i)=>{const d=st.dy[i];if(t.spr){g.rect(t.xc+X-c.pp/4-2,yb+1,t.xc+X+c.pp/4+2,-1.25*p.m+d,C.paper,null);g.springL(t.xc+X,yb+2,t.xc+X,-1.25*p.m+d,c.pp*0.35,4,C.ink)}
+      g.shape(movePts(c.tooth(t.xc),X,d),t.spr?C.motor:C.out,[],C.ink,1)});
+    g.shape(rotPts(c.gp,st.a,0,c.r),C.brass,[[0,c.r,6]],C.ink,1);g.circ(0,c.r,6,C.steel);const[kx,ky]=rot(c.r*0.6,0,st.a);g.circ(kx,ky,3,C.ink,null);
+    g.rarrow(0,c.r,Math.min(c.r*0.55,24),S.dir,C.motor);if(!st.end||p.fin==='muelle')g.arrow(X-30,yb-30,X+30,yb-30,C.out,true);
+    g.text(c.r+p.m+10,c.r+c.r*0.7,'Piñón',{al:'left',c:C.ink});g.text(X,yb-44,'Cremallera',{c:C.out});
+    g.text(c.teeth[0].xc+X,yb-18,'muelles',{c:C.motor,sz:12});g.text(c.teeth[c.teeth.length-1].xc+X,yb-18,'muelles',{c:C.motor,sz:12})},
+  b3(H,p,c){const L=2*(c.L1+p.S/2),yb=-c.H;H.board(this.bounds(p,c),-30);H.box(-L/2-10,yb-16,L/2+10,yb-6,-30,14,'frame');
+    for(const x of[-c.r-c.pp,c.r+c.pp])H.cylZ(4.5,-14,14,x,yb-1,'steel2');H.box(-14,c.r-6,14,c.r+6,-30,-14,'frame');
+    const g=H.group();g.position.y=c.r;H.ext(c.gp,18,[[0,0,5]],0,'brass',g);H.cylZ(3,9,11,c.r*0.6,0,'dark',g);H.cylZ(5,-30,16,0,0,'steel',g);
+    const rk=H.group();H.box(c.L0,yb,c.L1,-1.25*p.m,-9,9,'out',rk);const tm=c.teeth.map(t=>{const o=H.group(rk);H.ext(c.tooth(t.xc),18,[],0,t.spr?'motor':'out',o);return o});
+    return{upd:st=>{g.rotation.z=st.a;rk.position.x=st.X;tm.forEach((o,i)=>o.position.y=st.dy[i])}}}
 });
 
 def({id:'tornillo',name:'Tornillo-tuerca',sub:'Giro → movimiento rectilíneo lento',
@@ -724,7 +736,7 @@ const S={R:{t:0,w1:0,w2:0,a1:0,a2:0},hist:[],m:'leva',P:{},th:0,rpm:20,dir:1,slo
 for(const id of ORDER){S.P[id]={};for(const q of MECH[id].params)S.P[id][q.k]=q.v}
 let M,P,CC,GR=null;
 function recalc(){M=MECH[S.m];P=S.P[S.m];M.fix&&M.fix(P);CC=M.calc(P);GR=null;if(M.id==='caja'&&!S.sleeveInit){S.sleeve=CC.sx;S.sleeveInit=1}}
-function histPush(a,b){S.hist.push([S.R.t,a,b]);while(S.hist.length&&S.R.t-S.hist[0][0]>8)S.hist.shift()}
+function histPush(a,b){S.hist.push([S.R.t||0,a,b]);while(S.hist.length&&S.R.t-S.hist[0][0]>8)S.hist.shift()}
 function st(th=S.th){return M.state(P,CC,th)}
 
 // ---------- interfaz ----------
@@ -782,11 +794,11 @@ const gcv=$('graph'),gctx=gcv.getContext('2d');
 function graphData(){const per=M.per?M.per(P,CC):TAU,N=240,ys=[];for(let i=0;i<=N;i++){const t=M.state(P,CC,S.dir*per*i/N);ys.push(t.ss||[t.s])}
   let mn=1e9,mx=-1e9;ys.forEach(r=>r.forEach(v=>{mn=Math.min(mn,v);mx=Math.max(mx,v)}));if(mx-mn<1e-6){mx+=1;mn-=1}return{per,N,ys,mn,mx}}
 function drawHist(){const r=gcv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(gcv.width!==Math.round(r.width*d)){gcv.width=r.width*d;gcv.height=r.height*d}
-  const w=r.width,h=r.height,L=34,B=22,T=8,R=8,t1=Math.max(8,S.R.t),t0=t1-8,mx=Math.max(10,S.rpm*1.1),mn=Math.min(0,...S.hist.map(q=>q[1]),...S.hist.map(q=>q[2]))*1.1;
+  const w=r.width,h=r.height,L=34,B=22,T=8,R=8,t1=Math.max(8,S.R.t||0),t0=t1-8,hr=M.hrange?M.hrange(P,CC):null,mx=hr?hr[1]:Math.max(10,S.rpm*1.1),mn=hr?hr[0]:Math.min(0,...S.hist.map(q=>q[1]),...S.hist.map(q=>q[2]))*1.1;
   gctx.setTransform(d,0,0,d,0,0);gctx.clearRect(0,0,w,h);const X=t=>L+(w-L-R)*(t-t0)/8,Y=v=>T+(h-T-B)*(1-(v-mn)/(mx-mn));gctx.strokeStyle=C.grid2;gctx.lineWidth=1;gctx.font='12px Barlow,sans-serif';gctx.fillStyle=C.mute;
-  for(const v of[mn,0,S.rpm]){if(v<mn-1e-9)continue;gctx.textAlign='right';gctx.fillText(fmt(v,0),L-4,Y(v)+4);gctx.beginPath();gctx.moveTo(L,Y(v));gctx.lineTo(w-R,Y(v));gctx.stroke()}
+  for(const v of(hr?[mn,mx]:[mn,0,S.rpm])){if(v<mn-1e-9)continue;gctx.textAlign='right';gctx.fillText(fmt(v,0),L-4,Y(v)+4);gctx.beginPath();gctx.moveTo(L,Y(v));gctx.lineTo(w-R,Y(v));gctx.stroke()}
   gctx.textAlign='center';gctx.fillText('últimos 8 s',w/2,h-6);
-  for(const[j,col,lw]of[[1,C.motor,2],[2,C.out,2.2]]){gctx.beginPath();S.hist.forEach((q,i)=>{i?gctx.lineTo(X(q[0]),Y(q[j])):gctx.moveTo(X(q[0]),Y(q[j]))});gctx.strokeStyle=col;gctx.lineWidth=lw;gctx.stroke()}
+  for(const[j,col,lw]of[[1,C.motor,2],[2,C.out,2.2]]){gctx.beginPath();let st0=true;S.hist.forEach(q=>{if(q[j]===null){st0=true;return}st0?gctx.moveTo(X(q[0]),Y(q[j])):gctx.lineTo(X(q[0]),Y(q[j]));st0=false});gctx.strokeStyle=col;gctx.lineWidth=lw;gctx.stroke()}
   $('graphCap').textContent=(typeof M.gy==='function'?M.gy(P):M.gy)+'.'}
 function drawGraph(s){if(M.table)return;if(M.hist)return drawHist();if(!GR)GR=graphData();const r=gcv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(gcv.width!==Math.round(r.width*d)){gcv.width=r.width*d;gcv.height=r.height*d}
   const w=r.width,h=r.height,L=34,B=22,T=8,R=8;gctx.setTransform(d,0,0,d,0,0);gctx.clearRect(0,0,w,h);
