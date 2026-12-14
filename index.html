@@ -516,36 +516,51 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
 
 // ===== nuevos =====
 // ===== Manivela-biela-manivela (cuadrilátero articulado) =====
-const MBM={paralelas:{r1:30,L:150,r2:30,d:150},balancin:{r1:25,L:120,r2:70,d:110},doble:{r1:60,L:90,r2:75,d:30}};
+const MBM={paralelas:{d:150,r:30,D:80},cuadri:{r1:25,L:120,r2:70,d:110},doble:{r1:60,L:90,r2:75,d:30}};
 def({id:'mbm',name:'Manivela-biela-manivela',sub:'Giro → giro o balanceo',
-  desc:'Dos manivelas con ejes fijos unidas por una biela forman un cuadrilátero articulado. Si las dos manivelas y la biela forman un paralelogramo (ruedas de una locomotora), la de salida gira igual que la motriz. Si la manivela de salida es más larga, solo puede balancearse a un lado y a otro (manivela-balancín: limpiaparabrisas, máquina de coser, bombas de pozo). Para que la manivela motriz pueda dar la vuelta completa, la suma de la barra más corta y la más larga no puede superar la de las otras dos (ley de Grashof).',
-  formula:'Grashof: corta + larga ≤ suma de las otras dos<br>Paralelogramo: r₁ = r₂ y L = d → giran igual',
-  gy:'Ángulo de la manivela de salida (°)',
-  params:[{k:'pre',l:'Ejemplos',type:'seg',v:'balancin',opts:[['paralelas','Paralelas'],['balancin','Balancín'],['doble','Doble manivela']],apply:p=>Object.assign(p,MBM[p.pre])},
-    {k:'r1',l:'Manivela motriz r₁',type:'num',min:10,max:80,step:1,v:25,u:'mm'},
-    {k:'L',l:'Biela L',type:'num',min:20,max:200,step:1,v:120,u:'mm'},
-    {k:'r2',l:'Manivela de salida r₂',type:'num',min:10,max:120,step:1,v:70,u:'mm'},
-    {k:'d',l:'Distancia entre ejes d',type:'num',min:20,max:200,step:1,v:110,u:'mm'}],
-  calc(p){const par=Math.abs(p.r1-p.r2)<0.5&&Math.abs(p.L-p.d)<0.5,b=[p.r1,p.L,p.r2,p.d].sort((x,y)=>x-y),gr=b[0]+b[3]<=b[1]+b[2]+1e-9;let ok=true,mn=1e9,mx=-1e9;
-    const c={par,gr};for(let i=0;i<360;i++){const s=this.solve(p,c,i/360*TAU);if(s.bad)ok=false;mn=Math.min(mn,s.psi);mx=Math.max(mx,s.psi)}
-    const tipo=par?'Paralelogramo (giran igual)':!gr?'No cumple Grashof':p.d===b[0]?'Doble manivela (las dos giran)':p.r1===b[0]?'Manivela-balancín':p.L===b[0]?'Doble balancín':'Balancín-manivela';
-    return Object.assign(c,{ok,mn,mx,tipo,rot:par||(gr&&p.d===b[0]),warn:ok?'':'Con estas medidas la manivela motriz no puede dar la vuelta completa (no cumple la ley de Grashof). Prueba un ejemplo.'})},
-  solve(p,c,th){const ax=p.r1*Math.cos(th),ay=p.r1*Math.sin(th);if(c.par)return{ax,ay,bx:p.d+ax,by:ay,psi:th};
-    const dx=p.d-ax,dy=-ay,D=Math.hypot(dx,dy)||1e-9,ux=dx/D,uy=dy/D,a=(p.L*p.L-p.r2*p.r2+D*D)/(2*D),h2=p.L*p.L-a*a,bad=h2<0||D>p.L+p.r2,h=Math.sqrt(Math.max(0,h2));
-    const bx=ax+a*ux-h*uy,by=ay+a*uy+h*ux;let psi=Math.atan2(by,bx-p.d);if(psi<-PI/2)psi+=TAU;return{ax,ay,bx,by,psi,bad}},
-  state(p,c,th){const s=this.solve(p,c,th);let psi=s.psi;if(c.rot){psi=th+((s.psi-th)%TAU+3*PI)%TAU-PI}s.s=psi*180/PI;s.a=th;s.psi=psi;return s},
-  bounds(p,c){const m=Math.max(p.r1,p.r2)+20;return[-p.r1-30,-m-30,p.d+p.r2+30,Math.max(p.r1,p.r2,p.L*0.6)+40]},
-  read(p,c,st,v){const sw=(c.mx-c.mn)*180/PI;return{lbl:c.rot?'Relación de giro':'Ángulo de balanceo de la salida',big:c.rot?['1 : 1','']:[fmt(sw,0),'°'],facts:[['Tipo',c.tipo],['Cumple Grashof',c.gr?'sí':'no'],['Ángulo de salida',fmt(((st.s%360)+360)%360,0)+'°'],['Velocidad de salida',fmt(v/6,1)+' rpm']],warn:c.warn}},
-  draw(g,p,c,st){const m=Math.max(p.r1,p.r2)+20;g.fixed(-30,-m-24,p.d+30,-m-12);g.rect(-7,-m-12,7,0,C.steel2);g.rect(p.d-7,-m-12,p.d+7,0,C.steel2);
-    if(c.par){g.circ(0,0,p.r1+14,C.brass);g.circ(p.d,0,p.r2+14,C.out,C.ink,1.2)}
-    else{g.shape(linkPts(0,0,st.ax,st.ay,9,7),C.brass);g.shape(linkPts(p.d,0,st.bx,st.by,9,7),C.out)}
-    g.shape(linkPts(st.ax,st.ay,st.bx,st.by,7,7),C.steel);g.circ(st.ax,st.ay,4,C.steel2);g.circ(st.bx,st.by,4,C.steel2);g.circ(0,0,5,C.steel);g.circ(p.d,0,5,C.steel);
-    g.rarrow(0,0,p.r1+22,S.dir,C.motor);if(!c.rot){const o=[];for(let i=0;i<=40;i++){const a=c.mn+(c.mx-c.mn)*i/40;o.push([p.d+(p.r2+16)*Math.cos(a),(p.r2+16)*Math.sin(a)])}g.line(o,C.out,1.5,[5,4])}
-    g.text(0,-m-36,'Motriz',{c:C.motor});g.text(p.d,-m-36,'Salida',{c:C.out});g.text((st.ax+st.bx)/2,(st.ay+st.by)/2+14,'Biela',{c:C.ink})},
-  b3(H,p,c){const m=Math.max(p.r1,p.r2)+20;H.board(this.bounds(p,c),-30);H.box(-30,-m-24,p.d+30,-m-12,-30,16,'frame');
-    const g1=H.group(),g2=H.group(null,p.d);if(c.par){H.cylZ(p.r1+14,-12,0,0,0,'brass',g1);H.cylZ(p.r2+14,-12,0,0,0,'out',g2)}
-    H.ext(linkPts(0,0,p.r1,0,9,7),6,[],4,'brass',g1);H.ext(linkPts(0,0,p.r2,0,9,7),6,[],4,'out',g2);H.cylZ(4,0,16,p.r1,0,'steel2',g1);H.cylZ(4,0,16,p.r2,0,'steel2',g2);
-    H.cylZ(5,-30,8,0,0,'steel',g1);H.cylZ(5,-30,8,0,0,'steel',g2);const cp=H.group();H.ext(linkPts(0,0,p.L,0,7,7),6,[],12,'steel',cp);
+  desc:'Dos manivelas con ejes fijos unidas por una biela forman un cuadrilátero articulado. Con manivelas iguales y la biela igual a la distancia entre ejes (paralelas) la salida gira exactamente igual que la motriz: así se unen las ruedas de una locomotora. Si la manivela motriz es la barra más corta, la de salida solo puede balancearse (manivela-balancín: limpiaparabrisas, máquina de coser). Si la más corta es la distancia entre ejes, las dos manivelas dan la vuelta completa, pero la de salida va a velocidad variable (doble manivela). Para que la motriz pueda girar entera, la barra más corta más la más larga no pueden sumar más que las otras dos (ley de Grashof): por eso los controles no dejan elegir medidas imposibles.',
+  formula:'Grashof: corta + larga ≤ suma de las otras dos<br>Paralelas: r₁ = r₂ y biela = d → giran igual',
+  gy:'Ángulo de la manivela de salida (°)',note:'Los controles solo dejan elegir medidas con las que el mecanismo puede moverse sin que ninguna pieza se estire.',
+  params:[{k:'modo',l:'Tipo',type:'seg',v:'cuadri',opts:[['paralelas','Paralelas (discos)'],['cuadri','Balancín o doble manivela']],apply:p=>Object.assign(p,MBM[p.modo])},
+    {k:'ex1',type:'btn',label:()=>'Ejemplo: manivela-balancín',act:()=>{Object.assign(P,MBM.cuadri);changed(true)},show:p=>p.modo==='cuadri'},
+    {k:'ex2',type:'btn',label:()=>'Ejemplo: doble manivela',act:()=>{Object.assign(P,MBM.doble);changed(true)},show:p=>p.modo==='cuadri'},
+    {k:'d',l:'Distancia entre ejes d',type:'num',min:15,max:220,step:1,v:110,u:'mm'},
+    {k:'r',l:'Radio de las manivelas r',type:'num',min:10,max:90,step:1,v:30,u:'mm',show:p=>p.modo==='paralelas'},
+    {k:'D',l:'Diámetro de los discos',type:'num',min:30,max:210,step:1,v:80,u:'mm',show:p=>p.modo==='paralelas'},
+    {k:'r1',l:'Manivela motriz r₁',type:'num',min:10,max:120,step:1,v:25,u:'mm',show:p=>p.modo==='cuadri'},
+    {k:'L',l:'Biela L',type:'num',min:15,max:220,step:1,v:120,u:'mm',show:p=>p.modo==='cuadri'},
+    {k:'r2',l:'Manivela de salida r₂',type:'num',min:10,max:150,step:1,v:70,u:'mm',show:p=>p.modo==='cuadri'}],
+  valid(p){if(p.modo==='paralelas')return p.D>=2*p.r+16&&p.D<=p.d-10;
+    const v=[p.r1,p.L,p.r2,p.d],b=v.slice().sort((x,y)=>x-y);if(b[0]+b[3]>b[1]+b[2]-3)return false;
+    return(p.r1<Math.min(p.d,p.L,p.r2))||(p.d<Math.min(p.r1,p.L,p.r2))},
+  fix(p){for(const k in MBM.paralelas)if(p[k]===undefined)p[k]=MBM.paralelas[k];if(!this.valid(p))Object.assign(p,MBM[p.modo])},
+  calc(p){const par=p.modo==='paralelas',c=par?{par,r1:p.r,r2:p.r,L:p.d,d:p.d,Rd:p.D/2}:{par,r1:p.r1,r2:p.r2,L:p.L,d:p.d};
+    c.dbl=!par&&p.d<Math.min(p.r1,p.L,p.r2);c.rot=par||c.dbl;c.tipo=par?'Paralelas (giran igual)':c.dbl?'Doble manivela (las dos giran)':'Manivela-balancín';
+    let mn=1e9,mx=-1e9;for(let i=0;i<360;i++){const s=this.state(p,c,i/360*TAU);mn=Math.min(mn,s.psi);mx=Math.max(mx,s.psi)}c.mn=mn;c.mx=mx;
+    c.reach=Math.max(c.r1,c.r2,c.Rd||0);return c},
+  state(p,c,th){const ax=c.r1*Math.cos(th),ay=c.r1*Math.sin(th);let bx,by,psi;
+    if(c.par){bx=c.d+ax;by=ay;psi=th}else{const dx=c.d-ax,dy=-ay,D=Math.hypot(dx,dy),ux=dx/D,uy=dy/D,a=(c.L*c.L-c.r2*c.r2+D*D)/(2*D),h=Math.sqrt(Math.max(0,c.L*c.L-a*a));
+      bx=ax+a*ux-h*uy;by=ay+a*uy+h*ux;psi=Math.atan2(by,bx-c.d);if(c.rot)psi=th+((psi-th)%TAU+3*PI)%TAU-PI;else if(psi<-PI/2)psi+=TAU}
+    return{a:th,ax,ay,bx,by,psi,s:psi*180/PI}},
+  bounds(p,c){const m=c.reach+24;return[-m-10,-m-30,c.d+m+(c.par?10:40),m+20]},
+  read(p,c,st,v){const facts=[['Tipo',c.tipo]];if(c.par)facts.push(['Biela (= distancia entre ejes)',fmt(c.L,0)+' mm'],['Radio de las manivelas',fmt(c.r1,0)+' mm']);else facts.push(['Barras r₁ · L · r₂ · d',[c.r1,c.L,c.r2,c.d].map(x=>fmt(x,0)).join(' · ')+' mm']);
+    facts.push(['Ángulo de salida',fmt(((st.s%360)+360)%360,0)+'°'],['Velocidad de salida',fmt(v/6,1)+' rpm']);
+    return{lbl:c.rot?(c.par?'Relación de giro':'Velocidad de salida (variable)'):'Ángulo de balanceo de la salida',big:c.par?['1 : 1','']:c.dbl?[fmt(v/6,1),'rpm']:[fmt((c.mx-c.mn)*180/PI,0),'°'],facts}},
+  draw(g,p,c,st){const m=c.reach+24,d=c.d;g.fixed(-m,-m-24,d+m+(c.par?0:30),-m-12);g.rect(-7,-m-12,7,0,C.steel2);
+    if(c.par){g.rect(d-7,-m-12,d+7,0,C.steel2);g.circ(0,0,c.Rd,C.brass);g.circ(d,0,c.Rd,C.out);for(const[x,a]of[[0,st.a],[d,st.psi]]){const q=rot(c.Rd-5,0,a+PI);g.line([[x,0],[x+q[0],q[1]]],C.ink,1.5)}g.circ(0,0,5,C.steel);g.circ(d,0,5,C.steel)}
+    else{const px=d+c.r2+25;g.rect(px,-m-12,px+12,6,C.steel2);g.shape(linkPts(0,0,st.ax,st.ay,9,7),C.brass);g.circ(0,0,5,C.steel)}
+    g.shape(linkPts(st.ax,st.ay,st.bx,st.by,7,7),C.steel);g.circ(st.ax,st.ay,4,C.steel2);
+    if(!c.par){g.shape(linkPts(d,0,st.bx,st.by,9,7),C.out);g.circ(d,0,5,C.steel);g.rect(d,-5,d+c.r2+25,5,null,C.mute,1,1,[5,4])}
+    g.circ(st.bx,st.by,4,C.steel2);g.rarrow(0,0,c.r1+(c.par?c.Rd-c.r1+12:22),S.dir,C.motor);
+    if(!c.rot){const o=[];for(let i=0;i<=40;i++){const a=c.mn+(c.mx-c.mn)*i/40;o.push([d+(c.r2+16)*Math.cos(a),(c.r2+16)*Math.sin(a)])}g.line(o,C.out,1.5,[5,4])}
+    g.text(0,-m-36,'Motriz',{c:C.motor});g.text(d,-m-36,'Salida',{c:C.out});g.text((st.ax+st.bx)/2,(st.ay+st.by)/2+14,'Biela',{c:C.ink});if(!c.par)g.text(d+c.r2+31,14,'Soporte delantero',{al:'left'})},
+  b3(H,p,c){const m=c.reach+24,d=c.d;H.board(this.bounds(p,c),-30);H.box(-m,-m-24,d+m+(c.par?0:30),-m-12,-30,16,'frame');H.box(-7,-m-12,7,-6,-30,-16,'steel2');
+    const g1=H.group(),g2=H.group(null,d);
+    if(c.par){H.box(d-7,-m-12,d+7,-6,-30,-16,'steel2');H.cylZ(c.Rd,-12,-4,0,0,'brass',g1);H.cylZ(c.Rd,-12,-4,0,0,'out',g2);H.cylZ(5,-30,-12,0,0,'steel',g1);H.cylZ(5,-30,-12,0,0,'steel',g2);H.cylZ(4,-12,4,c.r1,0,'steel2',g1);H.cylZ(4,-12,4,c.r2,0,'steel2',g2)}
+    else{H.ext(linkPts(0,0,c.r1,0,9,7),6,[],-7,'brass',g1);H.cylZ(5,-30,-10,0,0,'steel',g1);H.cylZ(4,-10,4,c.r1,0,'steel2',g1);
+      H.ext(linkPts(0,0,c.r2,0,9,7),6,[],9,'out',g2);H.cylZ(4,-2,12,c.r2,0,'steel2',g2);H.cylZ(5,12,18,0,0,'steel',g2);
+      const px=d+c.r2+25;H.box(d-6,-6,px+12,6,18,24,'frame');H.box(px,-m-12,px+12,6,-30,24,'frame')}
+    const cp=H.group();H.ext(linkPts(0,0,c.L,0,7,7),6,[],1,'steel',cp);
     return{upd:st=>{g1.rotation.z=st.a;g2.rotation.z=st.psi;cp.position.set(st.ax,st.ay,0);cp.rotation.z=Math.atan2(st.by-st.ay,st.bx-st.ax)}}}
 });
 
@@ -715,14 +730,16 @@ function selectMech(id){if(!MECH[id])return;if(S.drawing)endDraw();S.m=id;$('dra
   const tb=!!M.table;$('graph').hidden=tb;$('graphCap').hidden=tb;$('graphT').textContent=tb?'Marchas':'Diagrama de movimiento';updTable();if(V3&&V3.on)V3.key=''}
 function buildParams(){const box=$('params');box.innerHTML='';
   for(const q of M.params){if(q.show&&!q.show(P))continue;const d=document.createElement('div');d.className='prm';
-    if(q.type==='num'){d.innerHTML=`<div class="top"><span>${q.l}</span><b>${fmt(P[q.k],2)} ${q.u}</b></div><input type="range" min="${q.min}" max="${q.max}" step="${q.step}" value="${P[q.k]}" aria-label="${q.l}">`;
-      const inp=d.querySelector('input'),b=d.querySelector('b');inp.oninput=()=>{P[q.k]=+inp.value;b.textContent=fmt(P[q.k],2)+' '+q.u;changed()}}
+    if(q.type==='num'){let lo=q.min,hi=q.max;if(M.valid){const t=Object.assign({},P);lo=hi=P[q.k];for(let v=P[q.k]-q.step;v>=q.min-1e-9;v-=q.step){t[q.k]=v;if(M.valid(t))lo=v;else break}for(let v=P[q.k]+q.step;v<=q.max+1e-9;v+=q.step){t[q.k]=v;if(M.valid(t))hi=v;else break}}
+      d.innerHTML=`<div class="top"><span>${q.l}</span><b>${fmt(P[q.k],2)} ${q.u}</b></div><input type="range" min="${lo}" max="${hi}" step="${q.step}" value="${P[q.k]}" aria-label="${q.l}">`;
+      const inp=d.querySelector('input'),b=d.querySelector('b');inp.oninput=()=>{P[q.k]=+inp.value;b.textContent=fmt(P[q.k],2)+' '+q.u;changed()};if(M.valid)inp.onchange=()=>buildParams()}
     else if(q.type==='btn'){d.innerHTML=`<button class="btn" style="width:100%">${q.label(P)}</button>`;d.querySelector('button').onclick=q.act}
     else if(q.type==='sel'){d.innerHTML=`<div class="top"><span>${q.l}</span></div><select aria-label="${q.l}">${q.opts.map(([v,l])=>`<option value="${v}" ${v===P[q.k]?'selected':''}>${l}</option>`).join('')}</select>`;
       d.querySelector('select').onchange=e=>{P[q.k]=e.target.value;changed(true)}}
     else{const opts=typeof q.opts==='function'?q.opts(P):q.opts;d.innerHTML=`<div class="top"><span>${q.l}</span></div><div class="seg">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===String(P[q.k])}">${l}</button>`).join('')}</div>`;
       d.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;P[q.k]=b.dataset.v;if(q.apply)q.apply(P);changed(true)}}
-    box.appendChild(d)}}
+    box.appendChild(d)}
+  if(M.note){const n=document.createElement('p');n.className='cap';n.textContent=M.note;box.appendChild(n)}}
 function changed(rebuild){recalc();if(rebuild)buildParams();updTable();if(V3&&V3.on)V3.key=''}
 function updTable(){$('tableBox').innerHTML=M.table?M.table(P,CC):''}
 $('tableBox').addEventListener('click',e=>{const tr=e.target.closest('tr[data-g]');if(tr){P.g=tr.dataset.g;changed(true)}});
@@ -821,8 +838,8 @@ function init3D(T,OrbitControls,RoomEnvironment){
       const g=new T.ExtrudeGeometry(s,{depth:dep,bevelEnabled:true,bevelThickness:0.5,bevelSize:0.4,bevelSegments:1,curveSegments:32});g.translate(0,0,z-dep/2);return add(g,col,par)},
     box(x0,y0,x1,y1,z0,z1,col,par){const m=add(new T.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)),col,par);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return m},
     mark(m,ax,r,len,col){if(!m.parent||m.parent===root||r<5||col==='glass'||ax==='y')return;const mc=col==='steel'||col==='steel2'||col==='brass'||col==='frame'?'dark':'board',L=Math.abs(len),w=Math.max(2.2,r*0.5),g=new T.Group();
-      for(const a of[0,PI]){const st=new T.Mesh(new T.BoxGeometry(L+0.3,w,1.4),mat(mc));st.position.set(0,(r-0.2)*Math.cos(a),(r-0.2)*Math.sin(a));st.rotation.x=a;g.add(st)}
-      if(r>=12)for(const sx of[-1,1]){const fb=new T.Mesh(new T.BoxGeometry(1.4,r*0.8,Math.max(3,r*0.14)),mat(mc));fb.position.set(sx*(L/2+0.4),r*0.5,0);g.add(fb)}
+      if(L>=r*0.8)for(const a of[0,PI]){const st=new T.Mesh(new T.BoxGeometry(L+0.3,w,1.4),mat(mc));st.position.set(0,(r-0.2)*Math.cos(a),(r-0.2)*Math.sin(a));st.rotation.x=a;g.add(st)}
+      if(r>=12)for(const sx of[-1,1]){const fb=new T.Mesh(new T.BoxGeometry(1.4,r*0.75,Math.max(3,r*0.14)),mat(mc));fb.position.set(sx*(L/2+0.4),r*0.5,0);g.add(fb)}
       if(ax==='z')g.rotation.y=-PI/2;g.position.copy(m.position);m.parent.add(g)},
     cylX(r,x0,x1,y,z,col,par){const g=new T.CylinderGeometry(r,r,Math.abs(x1-x0),40);g.rotateZ(PI/2);const m=add(g,col,par);m.position.set((x0+x1)/2,y,z);this.mark(m,'x',r,x1-x0,col);return m},
     cylY(r,y0,y1,x,z,col,par){const m=add(new T.CylinderGeometry(r,r,Math.abs(y1-y0),40),col,par);m.position.set(x,(y0+y1)/2,z);return m},

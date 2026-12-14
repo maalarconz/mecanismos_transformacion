@@ -11,7 +11,7 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 | **Levas-Excéntricas** | Giro → vaivén del seguidor | Leva de disco o de tambor; perfil pera, corazón, caracol, ovalada, excéntrica (excentricidad desde 0 mm) o **dibujado a mano**; seguidor lineal (punta, rodillo, plano) o angular (balancín) |
 | **Biela-manivela** | Giro ⇄ vaivén | Elemento motor (manivela o émbolo), radio de manivela, longitud de biela, diámetro del émbolo, descentrado |
 | **Cigüeñal** | Giro ⇄ vaivén de varios émbolos | 1, 2, 3, 4 o 6 cilindros, radio del codo, biela, diámetro (calcula la cilindrada) |
-| **Manivela-biela-manivela** | Giro → giro o balanceo | Ejemplos (paralelas, balancín, doble manivela), las cuatro barras; comprueba la ley de Grashof |
+| **Manivela-biela-manivela** | Giro → giro o balanceo | Paralelas (distancia entre ejes, radio y diámetro de los discos) o cuadrilátero (manivela-balancín o doble manivela); los controles solo admiten medidas que cumplen la ley de Grashof |
 | **Yugo escocés** | Giro → vaivén armónico | Radio del tetón |
 | **Piñón-cremallera** | Giro ⇄ movimiento rectilíneo | Dientes, módulo, recorrido |
 | **Tornillo-tuerca** | Giro → movimiento rectilíneo lento | Paso, número de entradas, recorrido |
