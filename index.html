@@ -516,14 +516,15 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
 
 // ===== nuevos =====
 // ===== Manivela-biela-manivela (cuadrilátero articulado) =====
-const MBM={paralelas:{d:150,r:30,D:80},cuadri:{r1:25,L:120,r2:70,d:110},doble:{r1:80,L:90,r2:60,d:30}};
+const MBM={paralelas:{d:150,r:30,D:80},cuadri:{r1:25,L:120,r2:70,d:110},doble:{r1:80,L:90,r2:60,d:30},iguales:{r1:70,L:90,r2:70,d:30}};
 def({id:'mbm',name:'Manivela-biela-manivela',sub:'Giro → giro o balanceo',
   desc:'Dos manivelas con ejes fijos unidas por una biela forman un cuadrilátero articulado. Con manivelas iguales y la biela igual a la distancia entre ejes (paralelas) la salida gira exactamente igual que la motriz: así se unen las ruedas de una locomotora. Si la manivela motriz es la barra más corta, la de salida solo puede balancearse (manivela-balancín: limpiaparabrisas, máquina de coser). Si la más corta es la distancia entre ejes, las dos manivelas dan la vuelta completa, pero la de salida va a velocidad variable (doble manivela). Para que la motriz pueda girar entera, la barra más corta más la más larga no pueden sumar más que las otras dos (ley de Grashof): por eso los controles no dejan elegir medidas imposibles.',
   formula:'Grashof: corta + larga ≤ suma de las otras dos<br>Paralelas: r₁ = r₂ y biela = d → giran igual',
-  gy:'Ángulo de la manivela de salida (°)',note:'Los controles solo dejan elegir medidas con las que el mecanismo puede moverse sin que ninguna pieza se estire.',
+  gy:'Ángulo de la manivela de salida (°)',note:'Si eliges una medida con la que el mecanismo no podría moverse, se reajusta sola otra barra (la que menos tenga que cambiar), para que nada se estire.',
   params:[{k:'modo',l:'Tipo',type:'seg',v:'cuadri',opts:[['paralelas','Paralelas (discos)'],['cuadri','Balancín o doble manivela']],apply:p=>Object.assign(p,MBM[p.modo])},
     {k:'ex1',type:'btn',label:()=>'Ejemplo: manivela-balancín',act:()=>{Object.assign(P,MBM.cuadri);changed(true)},show:p=>p.modo==='cuadri'},
     {k:'ex2',type:'btn',label:()=>'Ejemplo: doble manivela',act:()=>{Object.assign(P,MBM.doble);changed(true)},show:p=>p.modo==='cuadri'},
+    {k:'ex3',type:'btn',label:()=>'Ejemplo: doble manivela con manivelas iguales',act:()=>{Object.assign(P,MBM.iguales);changed(true)},show:p=>p.modo==='cuadri'},
     {k:'d',l:'Distancia entre ejes d',type:'num',min:15,max:220,step:1,v:110,u:'mm'},
     {k:'r',l:'Radio de las manivelas r',type:'num',min:10,max:90,step:1,v:30,u:'mm',show:p=>p.modo==='paralelas'},
     {k:'D',l:'Diámetro de los discos',type:'num',min:30,max:210,step:1,v:80,u:'mm',show:p=>p.modo==='paralelas'},
@@ -533,6 +534,10 @@ def({id:'mbm',name:'Manivela-biela-manivela',sub:'Giro → giro o balanceo',
   valid(p){if(p.modo==='paralelas')return p.D>=2*p.r+16&&p.D<=p.d-10;
     const v=[p.r1,p.L,p.r2,p.d],b=v.slice().sort((x,y)=>x-y);if(b[0]+b[3]>b[1]+b[2]-3)return false;
     return(p.r1<=Math.min(p.d,p.L,p.r2))||(p.d<=Math.min(p.r1,p.L,p.r2))},
+  adjust(p,k){if(this.valid(p))return'';const pr=x=>this.params.find(q=>q.k===x),all=(p.modo==='paralelas'?['D','d','r']:['L','d','r2','r1']).filter(x=>x!==k),t1=all.filter(x=>p.modo==='paralelas'?x!=='r':x==='L'||x==='d');
+    const search=keys=>{let best=null;for(const q of keys){const m=pr(q);for(let v=m.min;v<=m.max;v++){const dv=Math.abs(v-p[q]);if(best&&dv>=best.dv)continue;if(this.valid({...p,[q]:v}))best={dv,ch:{[q]:v}}}}
+      if(!best)for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){const a=keys[i],b=keys[j],ma=pr(a),mb=pr(b);for(let va=ma.min;va<=ma.max;va++)for(let vb=mb.min;vb<=mb.max;vb++){const dv=Math.abs(va-p[a])+Math.abs(vb-p[b]);if(best&&dv>=best.dv)continue;if(this.valid({...p,[a]:va,[b]:vb}))best={dv,ch:{[a]:va,[b]:vb}}}}return best};
+    const best=search(t1)||search(all);if(!best)return'';Object.assign(p,best.ch);const nm={L:'la biela',d:'la distancia entre ejes',r1:'la manivela motriz',r2:'la manivela de salida',D:'el diámetro de los discos',r:'el radio'};return'Se ha reajustado '+Object.keys(best.ch).map(x=>nm[x]).join(' y ')+'.'},
   fix(p){for(const k in MBM.paralelas)if(p[k]===undefined)p[k]=MBM.paralelas[k];if(!this.valid(p))Object.assign(p,MBM[p.modo])},
   calc(p){const par=p.modo==='paralelas',c=par?{par,r1:p.r,r2:p.r,L:p.d,d:p.d,Rd:p.D/2}:{par,r1:p.r1,r2:p.r2,L:p.L,d:p.d};
     c.dbl=!par&&p.d<=Math.min(p.r1,p.L,p.r2);c.rot=par||c.dbl;c.tipo=par?'Paralelas (giran igual)':c.dbl?'Doble manivela (las dos giran)':'Manivela-balancín';
@@ -728,18 +733,18 @@ $('mechs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 function selectMech(id){if(!MECH[id])return;if(S.drawing)endDraw();S.m=id;$('drawBtn').hidden=!MECH[id].pad;S.R={t:0,w1:0,w2:0,a1:0,a2:0};S.hist=[];S.zoom=1;S.panX=S.panY=0;history.replaceState(null,'','#'+id);recalc();buildNav();buildParams();
   $('ttlName').textContent=M.name;$('ttlSub').textContent=M.sub;$('desc').textContent=M.desc;$('formula').innerHTML=M.formula;
   const tb=!!M.table;$('graph').hidden=tb;$('graphCap').hidden=tb;$('graphT').textContent=tb?'Marchas':'Diagrama de movimiento';updTable();if(V3&&V3.on)V3.key=''}
-function buildParams(){const box=$('params');box.innerHTML='';
+function buildParams(){const box=$('params');box.innerHTML='';S.inp={};
   for(const q of M.params){if(q.show&&!q.show(P))continue;const d=document.createElement('div');d.className='prm';
-    if(q.type==='num'){let lo=q.min,hi=q.max;if(M.valid){const t=Object.assign({},P);lo=hi=P[q.k];for(let v=P[q.k]-q.step;v>=q.min-1e-9;v-=q.step){t[q.k]=v;if(M.valid(t))lo=v;else break}for(let v=P[q.k]+q.step;v<=q.max+1e-9;v+=q.step){t[q.k]=v;if(M.valid(t))hi=v;else break}}
+    if(q.type==='num'){let lo=q.min,hi=q.max;if(M.valid&&!M.adjust){const t=Object.assign({},P);lo=hi=P[q.k];for(let v=P[q.k]-q.step;v>=q.min-1e-9;v-=q.step){t[q.k]=v;if(M.valid(t))lo=v;else break}for(let v=P[q.k]+q.step;v<=q.max+1e-9;v+=q.step){t[q.k]=v;if(M.valid(t))hi=v;else break}}
       d.innerHTML=`<div class="top"><span>${q.l}</span><b>${fmt(P[q.k],2)} ${q.u}</b></div><input type="range" min="${lo}" max="${hi}" step="${q.step}" value="${P[q.k]}" aria-label="${q.l}">`;
-      const inp=d.querySelector('input'),b=d.querySelector('b');inp.oninput=()=>{P[q.k]=+inp.value;b.textContent=fmt(P[q.k],2)+' '+q.u;changed()};if(M.valid)inp.onchange=()=>buildParams()}
+      const inp=d.querySelector('input'),b=d.querySelector('b');S.inp[q.k]={inp,b,q};inp.oninput=()=>{const old=P[q.k];P[q.k]=+inp.value;b.textContent=fmt(P[q.k],2)+' '+q.u;if(M.adjust){const msg=M.adjust(P,q.k);if(M.valid&&!M.valid(P)){P[q.k]=old;inp.value=old;b.textContent=fmt(old,2)+' '+q.u;const n=$('adjNote');if(n)n.textContent='Con esa medida el mecanismo no puede funcionar.'}if(msg){for(const k in S.inp)if(k!==q.k){const o=S.inp[k];o.inp.value=P[k];o.b.textContent=fmt(P[k],2)+' '+o.q.u}const n=$('adjNote');if(n)n.textContent=msg}}changed()};if(M.valid&&!M.adjust)inp.onchange=()=>buildParams()}
     else if(q.type==='btn'){d.innerHTML=`<button class="btn" style="width:100%">${q.label(P)}</button>`;d.querySelector('button').onclick=q.act}
     else if(q.type==='sel'){d.innerHTML=`<div class="top"><span>${q.l}</span></div><select aria-label="${q.l}">${q.opts.map(([v,l])=>`<option value="${v}" ${v===P[q.k]?'selected':''}>${l}</option>`).join('')}</select>`;
       d.querySelector('select').onchange=e=>{P[q.k]=e.target.value;changed(true)}}
     else{const opts=typeof q.opts==='function'?q.opts(P):q.opts;d.innerHTML=`<div class="top"><span>${q.l}</span></div><div class="seg">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===String(P[q.k])}">${l}</button>`).join('')}</div>`;
       d.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;P[q.k]=b.dataset.v;if(q.apply)q.apply(P);changed(true)}}
     box.appendChild(d)}
-  if(M.note){const n=document.createElement('p');n.className='cap';n.textContent=M.note;box.appendChild(n)}}
+  if(M.note){const n=document.createElement('p');n.className='cap';n.textContent=M.note;box.appendChild(n);const a=document.createElement('p');a.className='cap';a.id='adjNote';a.style.color='var(--out)';a.style.fontWeight='600';box.appendChild(a)}}
 function changed(rebuild){recalc();if(rebuild)buildParams();updTable();if(V3&&V3.on)V3.key=''}
 function updTable(){$('tableBox').innerHTML=M.table?M.table(P,CC):''}
 $('tableBox').addEventListener('click',e=>{const tr=e.target.closest('tr[data-g]');if(tr){P.g=tr.dataset.g;changed(true)}});
