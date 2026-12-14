@@ -28,6 +28,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:8px
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 .stage{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper);height:clamp(420px,72vh,780px);touch-action:none}
 .stage>canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.stage.drawing>canvas{cursor:crosshair}
 .tools{position:absolute;right:10px;top:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100% - 20px);z-index:2}
 .tools button,.btn{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer;font-weight:600}
 .tools button:hover,.btn:hover{border-color:var(--mute)}
@@ -83,6 +84,7 @@ table.mt tbody tr{cursor:pointer}
     <div class="ttl"><b id="ttlName"></b><span id="ttlSub"></span></div>
     <div class="warn" id="warn"></div>
     <div class="tools">
+      <button id="drawBtn" hidden title="Dibujar a mano la forma de la leva o de la ranura">✎ Dibujar</button>
       <button id="playBtn" title="Pausar o seguir (barra espaciadora)">⏸ Pausa</button>
       <button id="zoomOut" title="Alejar" aria-label="Alejar">−</button>
       <button id="zoomIn" title="Acercar" aria-label="Acercar">+</button>
@@ -183,6 +185,7 @@ const G={ctx:null,s:1,ox:0,oy:0,dpr:1,
     if(Math.abs(y2-y1)*this.s>22){this.head(x,y2,0,y2-y1,col);this.head(x,y1,0,y1-y2,col)}this.text(x,(y1+y2)/2,label,{al:'left',dx:8,c:col})},
   dimH(y,x1,x2,label,col=C.mute){const t=5/this.s;this.line([[x1,y-t],[x1,y+t]],col,1);this.line([[x2,y-t],[x2,y+t]],col,1);this.line([[x1,y],[x2,y]],col,1);
     if(Math.abs(x2-x1)*this.s>22){this.head(x2,y,x2-x1,0,col);this.head(x1,y,x1-x2,0,col)}this.text((x1+x2)/2,y,label,{dy:-11,c:col})},
+  springL(x0,y0,x1,y1,w,n,col=C.mute){const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,o=[[x0,y0]];for(let i=1;i<=2*n;i++){const t=(i-0.5)/(2*n),s=i%2?w/2:-w/2;o.push([x0+dx*t-uy*s,y0+dy*t+ux*s])}o.push([x1,y1]);this.line(o,col,1.6)},
   spring(x,y0,y1,w,n,col=C.mute){const o=[[x,y0]],L=y1-y0;for(let i=0;i<=2*n;i++){if(i===0)continue;o.push([x+(i%2?w/2:-w/2),y0+L*(i-0.5)/(2*n)])}o.push([x,y1]);this.line(o,col,1.6)}
 };
 
@@ -190,61 +193,114 @@ const G={ctx:null,s:1,ox:0,oy:0,dpr:1,
 const MECH={},ORDER=[];function def(m){MECH[m.id]=m;ORDER.push(m.id)}
 const LAWS={pera:u=>u<.25||u>.75?0:(1-Math.cos((u-.25)/.5*TAU))/2,corazon:u=>1-Math.abs(2*u-1),caracol:u=>u,doble:u=>(1-Math.cos(2*TAU*u))/2};
 
-def({id:'leva',name:'Levas',sub:'Giro → movimiento rectilíneo alternativo',
-  desc:'La leva es una pieza que gira con su eje y empuja a un seguidor, que se mueve guiado en línea recta. En la leva de disco el seguidor sube y baja apoyado en el borde (el muelle lo mantiene apoyado). En la leva de tambor el tetón del seguidor va metido en una ranura tallada alrededor de un cilindro, y se mueve paralelo al eje: no necesita muelle. La forma del perfil o de la ranura decide cómo se mueve el seguidor: la de pera lo mueve en media vuelta y lo deja quieto la otra media, la de corazón lo mueve a velocidad constante, la de caracol lo sube poco a poco y lo deja caer de golpe.',
-  formula:'Carrera del seguidor = h<br>Disco: h = r<sub>máx</sub> − r<sub>base</sub>',
-  gy:'Posición del seguidor (mm)',
+LAWS.excentrica=u=>(1-Math.cos(TAU*u))/2;
+const interpC=(arr,u)=>{const n=arr.length,f=frac(u)*n,i=Math.floor(f),t=f-i;return arr[i%n]*(1-t)+arr[(i+1)%n]*t};
+function rayUp(pts){let b=-1e9;for(let i=0;i<pts.length;i++){const[a0,b0]=pts[i],[a1,b1]=pts[(i+1)%pts.length];if((a0<=0&&a1>0)||(a1<=0&&a0>0)){const y=b0+(b1-b0)*a0/(a0-a1);if(y>b)b=y}}return b}
+def({id:'leva',name:'Levas',sub:'Giro → movimiento rectilíneo o de vaivén',
+  desc:'La leva es una pieza que gira con su eje y empuja a un seguidor. En la leva de disco el seguidor se apoya en el borde (un muelle lo mantiene apoyado) y puede ser lineal, si sube y baja guiado, o angular, si es un balancín que oscila alrededor de un eje fijo. La excéntrica es la leva más sencilla: un disco circular cuyo eje no pasa por su centro; con excentricidad 0 es solo una rueda que gira y el seguidor no se mueve. En la leva de tambor el tetón del seguidor va metido en una ranura alrededor de un cilindro y se mueve paralelo al eje. La forma del perfil o de la ranura decide cómo se mueve el seguidor; puedes dibujarla tú a mano.',
+  formula:'Carrera del seguidor = r<sub>máx</sub> − r<sub>mín</sub> (seguidor de punta)<br>Excéntrica: carrera = 2 · e',
+  gy:p=>p.tipo==='disco'&&p.mov==='angular'?'Ángulo del balancín (°)':'Posición del seguidor (mm)',
   params:[{k:'tipo',l:'Tipo de leva',type:'seg',v:'disco',opts:[['disco','De disco'],['tambor','De tambor']]},
-    {k:'perfil',l:'Perfil (ley de movimiento)',type:'sel',v:'pera',opts:[['pera','Pera'],['corazon','Corazón (velocidad constante)'],['caracol','Caracol (caída brusca)'],['doble','Ovalada (dos subidas por vuelta)']]},
-    {k:'seg',l:'Seguidor',type:'seg',v:'rodillo',opts:[['punta','Punta'],['rodillo','Rodillo'],['plano','Plano']],show:p=>p.tipo==='disco'},
-    {k:'R0',l:'Radio base (disco) o del tambor',type:'num',min:20,max:60,step:1,v:35,u:'mm'},
-    {k:'h',l:'Carrera h',type:'num',min:5,max:60,step:1,v:20,u:'mm'}],
-  calc(p){let warn='',law=LAWS[p.perfil];if(p.tipo==='tambor'){if(p.perfil==='caracol'){law=LAWS.corazon;warn='Una leva de tambor no puede tener caída brusca: se usa el perfil de corazón.'}
-      const Ld=p.h+90;return{law,warn,Ld,gx:a=>-p.h/2+p.h*law(frac(-a/TAU))}}
-    if(p.h>40)warn='En la leva de disco la carrera está limitada a 40 mm.';const h=Math.min(p.h,40);
-    const N=360,pts=[];for(let i=0;i<N;i++){const a=i/N*TAU,u=frac((PI/2-a)/TAU),r=p.R0+h*law(u);pts.push([r*Math.cos(a),r*Math.sin(a)])}
-    const rr=Math.round(Math.max(6,p.R0*0.22)),R=p.R0+h,G0=R+2*rr+18;return{pts,law,rr,R,G0,h,top:G0+70+h,warn}},
-  state(p,c,th){if(p.tipo==='tambor'){const x=-p.h/2+p.h*c.law(frac(th/TAU));return{a:th,x,s:x+p.h/2}}
-    let y;if(p.seg==='punta'){y=p.R0+c.h*c.law(frac(th/TAU))}else{const ca=Math.cos(th),sa=Math.sin(th);let b=-1e9;
-      for(const[px,py]of c.pts){const x=px*ca-py*sa,yy=px*sa+py*ca;if(p.seg==='plano'){if(yy>b)b=yy}else if(Math.abs(x)<c.rr){const v=yy+Math.sqrt(c.rr*c.rr-x*x);if(v>b)b=v}}
-      y=p.seg==='rodillo'?b-c.rr:b}return{a:th,y,s:y-p.R0}},
-  bounds(p,c){if(p.tipo==='tambor')return[-c.Ld/2-75,-p.R0-40,c.Ld/2+75,p.R0+95];return[-c.R-30,-c.R-32,c.R+95,c.top+c.h+30]},
-  read(p,c,st,v){const t=p.tipo==='tambor';return{lbl:'Carrera del seguidor',big:[fmt(t?p.h:c.h,0),'mm'],facts:[[t?'Radio del tambor':'Radio base',fmt(p.R0,0)+' mm'],...(t?[['Movimiento del seguidor','paralelo al eje']]:[['Radio máximo',fmt(c.R,0)+' mm']]),['Posición actual',fmt(st.s)+' mm'],['Velocidad del seguidor',fmt(v,0)+' mm/s'],['Idas y vueltas por giro',p.perfil==='doble'?'2':'1']],warn:c.warn}},
-  draw(g,p,c,st){if(p.tipo==='tambor')return this.drawT(g,p,c,st);const{R,G0,top,rr}=c,y=st.y,L=top-p.R0+20;
-    g.fixed(-R-24,-R-30,R+24,-R-18);g.rect(-8,-R-18,8,0,C.steel2);
+    {k:'perfil',l:'Perfil (ley de movimiento)',type:'sel',v:'pera',opts:[['pera','Pera'],['corazon','Corazón (velocidad constante)'],['caracol','Caracol (caída brusca)'],['doble','Ovalada (dos subidas por vuelta)'],['excentrica','Excéntrica (disco circular)'],['mano','Dibujado a mano']]},
+    {k:'dib',type:'btn',label:p=>p.tipo==='tambor'?'✎ Dibujar la ranura a mano':'✎ Dibujar la leva a mano',act:()=>startDraw()},
+    {k:'mov',l:'Movimiento del seguidor',type:'seg',v:'lineal',opts:[['lineal','Lineal'],['angular','Angular (balancín)']],show:p=>p.tipo==='disco'},
+    {k:'seg',l:'Seguidor',type:'seg',v:'rodillo',opts:[['punta','Punta'],['rodillo','Rodillo'],['plano','Plano']],show:p=>p.tipo==='disco'&&p.mov==='lineal'},
+    {k:'R0',l:'Radio base (o del disco / del tambor)',type:'num',min:20,max:60,step:1,v:35,u:'mm',show:p=>!(p.perfil==='mano'&&p.tipo==='disco')},
+    {k:'h',l:'Carrera h',type:'num',min:5,max:60,step:1,v:20,u:'mm',show:p=>p.perfil!=='excentrica'&&p.perfil!=='mano'},
+    {k:'e',l:'Excentricidad e',type:'num',min:0,max:30,step:1,v:12,u:'mm',show:p=>p.perfil==='excentrica'}],
+  calc(p){let warn='';const noDraw=p.perfil==='mano'&&!(p.tipo==='tambor'?p.manoT:p.manoD);if(noDraw)warn='Pulsa «✎ Dibujar» para dibujar la forma a mano (mientras tanto se usa la de pera).';
+    if(p.tipo==='tambor'){let gxU;if(p.perfil==='mano'&&p.manoT){const xs=p.manoT;gxU=u=>interpC(xs,u)}
+        else{let law=LAWS[p.perfil]||LAWS.pera;const h=p.perfil==='excentrica'?2*p.e:p.h;if(p.perfil==='caracol'){law=LAWS.corazon;warn='Una leva de tambor no puede tener caída brusca: se usa el perfil de corazón.'}gxU=u=>-h/2+h*law(u)}
+      let mn=1e9,mx=-1e9;for(let i=0;i<360;i++){const v=gxU(i/360);mn=Math.min(mn,v);mx=Math.max(mx,v)}
+      return{tam:true,gxU,gx:a=>gxU(frac(-a/TAU)),h:mx-mn,mn,mx,Ld:Math.max(mx-mn+90,2*Math.max(-mn,mx)+60),warn}}
+    let pts=[];
+    if(p.perfil==='excentrica'){const e=Math.min(p.e,p.R0-8);if(e<p.e)warn='La excentricidad no puede superar el radio del disco menos 8 mm.';for(let i=0;i<360;i++){const a=i/360*TAU;pts.push([p.R0*Math.cos(a),p.R0*Math.sin(a)-e])}}
+    else if(p.perfil==='mano'&&p.manoD){for(let i=0;i<360;i++){const a=i/360*TAU,r=p.manoD[i];pts.push([r*Math.cos(a),r*Math.sin(a)])}}
+    else{const law=LAWS[p.perfil==='mano'?'pera':p.perfil],h=Math.min(p.h,40);if(p.h>40&&!warn)warn='En la leva de disco la carrera está limitada a 40 mm.';
+      for(let i=0;i<360;i++){const a=i/360*TAU,r=p.R0+h*law(frac((PI/2-a)/TAU));pts.push([r*Math.cos(a),r*Math.sin(a)])}}
+    let rmin=1e9,rmax=0;for(const[x,y]of pts){const r=Math.hypot(x,y);rmin=Math.min(rmin,r);rmax=Math.max(rmax,r)}
+    const c={pts,R:rmax,rmin,rr:Math.round(clamp(rmin*0.25,6,14)),warn};
+    if(p.mov==='angular'){c.La=rmax+40;c.P=[c.La,(rmin+rmax)/2+c.rr];let a=1e9,b=-1e9;for(let i=0;i<120;i++){const q=this.fpsi(c,i/120*TAU);a=Math.min(a,q);b=Math.max(b,q)}c.pmin=a;c.pmax=b}
+    else{let a=1e9,b=-1e9;for(let i=0;i<180;i++){const q=this.fy(p,c,i/180*TAU);a=Math.min(a,q);b=Math.max(b,q)}c.y0=a;c.y1=b;c.h=b-a;c.G0=rmax+2*c.rr+18;c.top=c.G0+70+c.h}
+    return c},
+  rp(c,th){const ca=Math.cos(th),sa=Math.sin(th);return c.pts.map(([x,y])=>[x*ca-y*sa,x*sa+y*ca])},
+  fy(p,c,th){const rp=this.rp(c,th);if(p.seg==='punta')return rayUp(rp);let b=-1e9;
+    for(const[x,yy]of rp){if(p.seg==='plano'){if(yy>b)b=yy}else if(Math.abs(x)<c.rr){const v=yy+Math.sqrt(c.rr*c.rr-x*x);if(v>b)b=v}}return p.seg==='rodillo'?b-c.rr:b},
+  fpsi(c,th){const rp=this.rp(c,th),r2=c.rr*c.rr,ok=ps=>{const cx=c.P[0]+c.La*Math.cos(ps),cy=c.P[1]+c.La*Math.sin(ps);for(const[x,y]of rp)if((x-cx)**2+(y-cy)**2<r2)return false;return true};
+    let lo=PI-0.7,hi=null;if(!ok(lo))return lo;for(let q=lo+0.02;q<=PI+0.9;q+=0.02){if(!ok(q)){hi=q;break}lo=q}if(hi===null)return lo;for(let i=0;i<14;i++){const m=(lo+hi)/2;if(ok(m))lo=m;else hi=m}return lo},
+  state(p,c,th){if(c.tam){const x=c.gxU(frac(th/TAU));return{a:th,x,s:x-c.mn}}
+    if(p.mov==='angular'){const ps=this.fpsi(c,th);return{a:th,ps,cx:c.P[0]+c.La*Math.cos(ps),cy:c.P[1]+c.La*Math.sin(ps),s:(c.pmax-ps)*180/PI}}
+    const y=this.fy(p,c,th);return{a:th,y,s:y-c.y0}},
+  bounds(p,c){if(c.tam)return[-c.Ld/2-75,-p.R0-40,c.Ld/2+75,p.R0+95];if(p.mov==='angular')return[-c.R-30,-c.R-32,c.P[0]+45,c.P[1]+85];return[-c.R-30,-c.R-32,c.R+95,c.top+c.h+30]},
+  read(p,c,st,v){if(c.tam)return{lbl:'Carrera del seguidor',big:[fmt(c.h,1),'mm'],facts:[['Radio del tambor',fmt(p.R0,0)+' mm'],['Movimiento del seguidor','paralelo al eje'],['Posición actual',fmt(st.s)+' mm'],['Velocidad del seguidor',fmt(v,0)+' mm/s']],warn:c.warn};
+    const ex=p.perfil==='excentrica'?[['Excentricidad',fmt(Math.min(p.e,p.R0-8),0)+' mm']]:[];
+    if(p.mov==='angular')return{lbl:'Ángulo de oscilación del balancín',big:[fmt((c.pmax-c.pmin)*180/PI,1),'°'],facts:[...ex,['Radio mínimo y máximo',fmt(c.rmin,0)+' y '+fmt(c.R,0)+' mm'],['Longitud del balancín',fmt(c.La,0)+' mm'],['Ángulo actual',fmt(st.s,1)+'°'],['Velocidad angular',fmt(v,0)+' °/s']],warn:c.warn};
+    return{lbl:'Carrera del seguidor',big:[fmt(c.h,1),'mm'],facts:[...ex,['Radio mínimo y máximo',fmt(c.rmin,0)+' y '+fmt(c.R,0)+' mm'],['Posición actual',fmt(st.s)+' mm'],['Velocidad del seguidor',fmt(v,0)+' mm/s']],warn:c.warn}},
+  camDraw(g,p,c,st){const R=c.R;g.fixed(-R-24,-R-30,R+24,-R-18);g.rect(-8,-R-18,8,0,C.steel2);
+    g.shape(rotPts(c.pts,st.a),C.brass,[[0,0,6]]);g.circ(0,0,6,C.steel);const[kx,ky]=rot(Math.max(9,c.rmin*0.55),0,st.a);g.circ(kx,ky,3,C.ink,null);
+    if(p.perfil==='excentrica'){const[ex,ey]=rot(0,-Math.min(p.e,p.R0-8),st.a);g.line([[0,0],[ex,ey]],C.ink,1,[3,3]);g.circ(ex,ey,2.5,C.ink,null)}
+    g.rarrow(0,0,Math.min(22,c.rmin*0.6),S.dir,C.motor);g.text(R*0.7+6,-R*0.7-6,p.perfil==='excentrica'?'Excéntrica':'Leva',{al:'left',c:C.ink})},
+  draw(g,p,c,st){if(c.tam)return this.drawT(g,p,c,st);if(p.mov==='angular')return this.drawA(g,p,c,st);const{R,G0,top,rr}=c,y=st.y,L=top-c.y0+20;
     g.fixed(-36,G0,-6,G0+22);g.fixed(6,G0,36,G0+22);g.fixed(-46,top,-6,top+12);g.fixed(6,top,46,top+12);
     const base=p.seg==='rodillo'?y+rr:y+(p.seg==='punta'?10:6);g.rect(-5,base,5,y+L,C.out,C.ink,1.2,0.9);
-    const yc=y+G0+40-p.R0;g.rect(-16,yc,16,yc+6,C.steel2);g.spring(0,yc+6,top,30,7);
+    const yc=y+G0+40-c.y0;g.rect(-16,yc,16,yc+6,C.steel2);g.spring(0,yc+6,top,30,7);
     if(p.seg==='rodillo'){g.circ(0,y+rr,rr,C.steel);g.circ(0,y+rr,2.5,C.ink)}
     else if(p.seg==='plano')g.rect(-R-4,y,R+4,y+6,C.out);else g.shape([[0,y],[-7,y+12],[7,y+12]],C.out);
-    g.shape(rotPts(c.pts,st.a),C.brass,[[0,0,6]]);g.circ(0,0,6,C.steel);const[kx,ky]=rot(p.R0*0.62,0,st.a);g.circ(kx,ky,3,C.ink,null);
-    g.rarrow(0,0,Math.min(22,p.R0*0.55),S.dir,C.motor);
-    const xd=R+52;g.dimV(xd,p.R0,p.R0+c.h,'h = '+c.h+' mm');g.line([[6,y],[xd,y]],C.out,1.2,[4,4]);g.circ(xd,y,3.5,C.out,null);
-    g.text(-50,(yc+top)/2,'Muelle',{al:'right'});g.text(-40,G0+11,'Guía',{al:'right'});g.text(R*0.7+6,-R*0.7-6,'Leva',{al:'left',c:C.ink});g.text(12,yc+30,'Seguidor',{al:'left',c:C.out})},
+    this.camDraw(g,p,c,st);
+    const xd=R+52;g.dimV(xd,c.y0,c.y1,'h = '+fmt(c.h)+' mm');g.line([[6,y],[xd,y]],C.out,1.2,[4,4]);g.circ(xd,y,3.5,C.out,null);
+    g.text(-50,(yc+top)/2,'Muelle',{al:'right'});g.text(-40,G0+11,'Guía',{al:'right'});g.text(12,yc+30,'Seguidor',{al:'left',c:C.out})},
+  drawA(g,p,c,st){const[px,py]=c.P,m=0.4,mx=px+(st.cx-px)*m,my=py+(st.cy-py)*m,ax=px-c.La*m,ay=py+70;
+    g.fixed(px-14,py-34,px+14,py-26);g.rect(px-6,py-26,px+6,py,C.steel2);g.fixed(ax-24,ay,ax+24,ay+9);g.springL(mx,my,ax,ay,22,7);
+    this.camDraw(g,p,c,st);
+    g.shape(linkPts(px,py,st.cx,st.cy,9,7),C.out);g.circ(st.cx,st.cy,c.rr,C.steel);g.circ(st.cx,st.cy,2.5,C.ink);g.circ(px,py,4.5,C.steel);
+    const o=[];for(let i=0;i<=30;i++){const a=c.pmin+(c.pmax-c.pmin)*i/30;o.push([px+(c.La+c.rr+10)*Math.cos(a),py+(c.La+c.rr+10)*Math.sin(a)])}g.line(o,C.out,2,[5,4]);
+    g.text(px,py-46,'Eje del balancín',{});g.text(st.cx-c.rr-8,st.cy-c.rr-8,'Balancín',{al:'right',c:C.out});g.text(ax+30,ay+4,'Muelle',{al:'left'})},
   drawT(g,p,c,st){const R=p.R0,Ld=c.Ld,x=st.x;
     for(const s of[-1,1])g.fixed(s*(Ld/2+30)-8,-R-34,s*(Ld/2+30)+8,6),g.fixed(s*(Ld/2+30)-20,-R-40,s*(Ld/2+30)+20,-R-30);
     g.rect(-Ld/2-50,-6,Ld/2+40,6,C.steel);g.rect(-Ld/2,-R,Ld/2,R,C.brass);
     const o=[];for(let i=0;i<=90;i++){const w=PI*i/90;o.push([c.gx(w-st.a),R*Math.cos(w)])}g.line(o,C.ink,Math.max(2,8*g.s),null);g.line(o,'#7a5c12',1);
     g.fixed(-Ld/2-20,R+62,Ld/2+20,R+70);g.rect(x-4,R-6,x+4,R+42,C.out);g.rect(x-20,R+42,x+20,R+62,C.out);g.circ(x,R-2,4,C.steel2);
-    g.rarrow(-Ld/2-50,0,16,S.dir,C.motor);g.dimH(R+82,-p.h/2,p.h/2,'h = '+p.h+' mm');g.line([[x,R+70],[x,R+82]],C.out,1.5);
+    g.rarrow(-Ld/2-50,0,16,S.dir,C.motor);g.dimH(R+82,c.mn,c.mx,'h = '+fmt(c.h)+' mm');g.line([[x,R+70],[x,R+82]],C.out,1.5);
     g.text(0,-R-14,'Tambor con ranura',{c:C.ink});g.text(x+26,R+52,'Seguidor',{al:'left',c:C.out})},
-  b3(H,p,c){if(p.tipo==='tambor')return this.b3T(H,p,c);const{R,G0,top,rr}=c,L=top-p.R0+20;H.board(this.bounds(p,c),-30);
+  // ---- dibujo a mano ----
+  padBounds(p,c){return p.tipo==='tambor'?[-110,-280,110,40]:[-95,-95,95,95]},
+  pad(g,p,c,stroke){if(p.tipo==='tambor'){const H=240,o=[];g.rect(-80,-H,80,0,C.brass,C.ink,1.2,0.35);
+      for(let k=0;k<=4;k++){g.line([[-80,-H*k/4],[80,-H*k/4]],C.mute,0.8,[4,4]);g.text(-86,-H*k/4,(90*k)+'°',{al:'right'})}g.line([[0,0],[0,-H]],C.mute,0.8,[2,4]);
+      for(let i=0;i<=120;i++){const u=i/120;o.push([c.gxU?c.gxU(u):0,-H*u])}g.line(o,C.mute,2,[6,4]);
+      g.text(0,22,'Dibuja la ranura de arriba (0°) a abajo (360°): lo que te desplaces a izquierda o derecha es el movimiento del seguidor',{c:C.ink});g.text(0,-H-18,'Desarrollo del tambor (la superficie desenrollada)',{})}
+    else{for(const r of[20,40,60,80])g.circ(0,0,r,null,C.grid2,1,[4,4]);g.shape(c.pts,null,[],C.mute,1.5);g.circ(0,0,6,C.steel);g.line([[-12,0],[12,0]],C.ink,1);g.line([[0,-12],[0,12]],C.ink,1);
+      g.text(0,88,'Dibuja de una vez la silueta de la leva alrededor del eje (cruz). El seguidor está arriba.',{c:C.ink})}
+    if(stroke.length>1)g.line(stroke,C.motor,2.5)},
+  padDone(p,stroke){if(stroke.length<8)return false;
+    if(p.tipo==='tambor'){const H=240,N=360,sum=new Array(N).fill(0),cnt=new Array(N).fill(0);for(const[x,y]of stroke){const u=clamp(-y/H,0,0.9999),i=Math.floor(u*N);sum[i]+=clamp(x,-65,65);cnt[i]++}
+      for(let j=1;j<stroke.length;j++){const[xa,ya]=stroke[j-1],[xb,yb]=stroke[j],ua=clamp(-ya/H,0,0.9999)*N,ub=clamp(-yb/H,0,0.9999)*N,lo=Math.ceil(Math.min(ua,ub)),hi=Math.floor(Math.max(ua,ub));for(let i=lo;i<=hi;i++){const t=ub===ua?0:(i-ua)/(ub-ua);sum[i]+=clamp(xa+(xb-xa)*t,-65,65);cnt[i]++}}
+      const v=sum.map((s,i)=>cnt[i]?s/cnt[i]:NaN);if(v.filter(q=>!isNaN(q)).length<N*0.25)return false;p.manoT=smoothC(fillC(v),7).map(q=>Math.round(q*10)/10);return true}
+    const N=360,r=new Array(N).fill(NaN),pts=stroke.concat([stroke[0]]);for(let i=0;i<N;i++){const a=i/N*TAU,dx=Math.cos(a),dy=Math.sin(a);let b=NaN;
+      for(let j=0;j<pts.length-1;j++){const[x0,y0]=pts[j],[x1,y1]=pts[j+1],ex=x1-x0,ey=y1-y0,den=dx*ey-dy*ex;if(Math.abs(den)<1e-9)continue;const t=(x0*ey-y0*ex)/den,u=(x0*dy-y0*dx)/den;if(t>0&&u>=0&&u<=1&&!(t<b))b=t}r[i]=b}
+    if(r.filter(q=>!isNaN(q)).length<N*0.6)return false;p.manoD=smoothC(fillC(r),5).map(q=>Math.round(clamp(q,14,88)*10)/10);return true},
+  b3(H,p,c){if(c.tam)return this.b3T(H,p,c);const R=c.R,ang=p.mov==='angular';H.board(this.bounds(p,c),-30);
     H.box(-R-24,-R-30,R+24,-R-18,-30,14,'frame');H.box(-8,-R-18,8,-6,-30,-14,'steel2');
-    const cam=H.group();H.ext(c.pts,16,[[0,0,5]],0,'brass',cam);H.cylZ(5,-30,14,0,0,'steel');H.cylZ(3,8,10,p.R0*0.62,0,'dark',cam);
+    const cam=H.group();H.ext(c.pts,16,[[0,0,5]],0,'brass',cam);H.cylZ(5,-30,14,0,0,'steel');H.cylZ(3,8,10,Math.max(9,c.rmin*0.55),0,'dark',cam);
+    if(ang){const[px,py]=c.P;H.box(px-14,py-34,px+14,py-26,-30,10,'frame');H.box(px-6,py-26,px+6,py-4,-30,-10,'steel2');H.cylZ(4.5,-30,18,px,py,'steel');
+      const arm=H.group(null,px,py);H.ext(linkPts(0,0,c.La,0,9,7),6,[],13,'out',arm);H.cylZ(c.rr,-7,7,c.La,0,'steel',arm);H.cylZ(2.5,-9,16,c.La,0,'dark',arm);
+      return{upd:st=>{cam.rotation.z=st.a;arm.rotation.z=st.ps}}}
+    const{G0,top,rr}=c,L=top-c.y0+20;
     for(const[x0,x1]of[[-36,-6],[6,36]])H.box(x0,G0,x1,G0+22,-30,10,'frame');for(const[x0,x1]of[[-46,-6],[6,46]])H.box(x0,top,x1,top+12,-30,10,'frame');
     const f=H.group();const base=p.seg==='rodillo'?rr:(p.seg==='punta'?10:6);H.cylY(5,base,L,0,0,'out',f);
     if(p.seg==='rodillo'){H.cylZ(rr,-7,7,0,rr,'steel',f);H.cylZ(2.5,-10,10,0,rr,'dark',f);H.box(-3,rr,3,rr+12,-9,-7,'steel2',f);H.box(-3,rr,3,rr+12,7,9,'steel2',f)}
     else if(p.seg==='plano')H.box(-R-4,0,R+4,6,-12,12,'out',f);else{const k=H.cone(7,12,'out',f);k.position.set(0,6,0);k.rotation.x=PI}
-    const yc0=G0+40-p.R0;H.cylY(16,yc0,yc0+6,0,0,'steel2',f);const spr=H.spring(13,1.6,8,'dark');
+    const yc0=G0+40-c.y0;H.cylY(16,yc0,yc0+6,0,0,'steel2',f);const spr=H.spring(13,1.6,8,'dark');
     return{upd:st=>{cam.rotation.z=st.a;f.position.y=st.y;const y0=st.y+yc0+6;spr.position.y=y0;spr.scale.y=Math.max(1,top-y0)}}},
   b3T(H,p,c){const R=p.R0,Ld=c.Ld;H.ground(-R-40);
     for(const s of[-1,1])H.box(s*(Ld/2+30)-8,-R-34,s*(Ld/2+30)+8,10,-14,14,'frame'),H.box(s*(Ld/2+30)-20,-R-40,s*(Ld/2+30)+20,-R-34,-24,24,'frame');
-    H.box(-Ld/2-20,R+62,Ld/2+20,R+70,-30,30,'frame');H.box(-Ld/2-20,R+70,-Ld/2-12,R+80,-30,30,'frame');
+    H.box(-Ld/2-20,R+62,Ld/2+20,R+70,-30,30,'frame');
     const d=H.group();H.cylX(R,-Ld/2,Ld/2,0,0,'brass',d);H.cylX(6,-Ld/2-50,Ld/2+40,0,0,'steel',d);H.cylX(9,-Ld/2-56,-Ld/2-44,0,0,'motor',d);
     H.curve(a=>[c.gx(a),R*Math.cos(a),R*Math.sin(a)],4.2,'dark',d);
     const f=H.group();H.cylY(4,R-6,R+42,0,0,'out',f);H.box(-20,R+42,20,R+62,-16,16,'out',f);
     return{upd:st=>{d.rotation.x=st.a;f.position.x=st.x}}}
 });
+function fillC(v){const n=v.length,idx=v.map((q,i)=>isNaN(q)?-1:i).filter(i=>i>=0);return v.map((q,i)=>{if(!isNaN(q))return q;let a=i,b=i;while(isNaN(v[(a+n)%n]))a--;while(isNaN(v[b%n]))b++;const va=v[(a+n)%n],vb=v[b%n],t=(i-a)/(b-a);return va+(vb-va)*t})}
+function smoothC(v,w){const n=v.length;let o=v;for(let pass=0;pass<2;pass++){o=o.map((_,i)=>{let s=0;for(let k=-w;k<=w;k++)s+=o[(i+k+n)%n];return s/(2*w+1)})}return o}
 
 def({id:'excentrica',name:'Excéntrica',sub:'Giro → movimiento rectilíneo alternativo',
   desc:'Una excéntrica es un disco circular cuyo eje de giro no pasa por su centro. Al girar, su borde se acerca y se aleja del eje, y empuja a un seguidor (como una leva) o arrastra una biela mediante un collar que abraza el disco. El movimiento de salida es suave y la carrera es el doble de la excentricidad.',
@@ -252,7 +308,7 @@ def({id:'excentrica',name:'Excéntrica',sub:'Giro → movimiento rectilíneo alt
   gy:'Posición de la salida (mm)',
   params:[{k:'modo',l:'Salida',type:'seg',v:'plano',opts:[['plano','Seguidor plano'],['biela','Collar y biela']]},
     {k:'D',l:'Diámetro del disco',type:'num',min:40,max:120,step:2,v:80,u:'mm'},
-    {k:'e',l:'Excentricidad e',type:'num',min:4,max:30,step:1,v:14,u:'mm'},
+    {k:'e',l:'Excentricidad e',type:'num',min:0,max:30,step:1,v:14,u:'mm'},
     {k:'L',l:'Longitud de la biela',type:'num',min:100,max:220,step:5,v:150,u:'mm',show:p=>p.modo==='biela'}],
   calc(p){const R=p.D/2,e=Math.min(p.e,R-10);return{R,e,warn:e<p.e?'La excentricidad no puede ser mayor que el radio del disco menos 10 mm.':''}},
   state(p,c,th){const cx=-c.e*Math.sin(th),cy=c.e*Math.cos(th);let y,s;
@@ -682,13 +738,14 @@ function st(th=S.th){return M.state(P,CC,th)}
 // ---------- interfaz ----------
 function buildNav(){$('mechs').innerHTML=ORDER.map(id=>`<button data-m="${id}" aria-pressed="${id===S.m}">${MECH[id].name}</button>`).join('')}
 $('mechs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)selectMech(b.dataset.m)});
-function selectMech(id){if(!MECH[id])return;S.m=id;S.R={t:0,w1:0,w2:0,a1:0,a2:0};S.hist=[];S.zoom=1;S.panX=S.panY=0;history.replaceState(null,'','#'+id);recalc();buildNav();buildParams();
+function selectMech(id){if(!MECH[id])return;if(S.drawing)endDraw();S.m=id;$('drawBtn').hidden=!MECH[id].pad;S.R={t:0,w1:0,w2:0,a1:0,a2:0};S.hist=[];S.zoom=1;S.panX=S.panY=0;history.replaceState(null,'','#'+id);recalc();buildNav();buildParams();
   $('ttlName').textContent=M.name;$('ttlSub').textContent=M.sub;$('desc').textContent=M.desc;$('formula').innerHTML=M.formula;
   const tb=!!M.table;$('graph').hidden=tb;$('graphCap').hidden=tb;$('graphT').textContent=tb?'Marchas':'Diagrama de movimiento';updTable();if(V3&&V3.on)V3.key=''}
 function buildParams(){const box=$('params');box.innerHTML='';
   for(const q of M.params){if(q.show&&!q.show(P))continue;const d=document.createElement('div');d.className='prm';
     if(q.type==='num'){d.innerHTML=`<div class="top"><span>${q.l}</span><b>${fmt(P[q.k],2)} ${q.u}</b></div><input type="range" min="${q.min}" max="${q.max}" step="${q.step}" value="${P[q.k]}" aria-label="${q.l}">`;
       const inp=d.querySelector('input'),b=d.querySelector('b');inp.oninput=()=>{P[q.k]=+inp.value;b.textContent=fmt(P[q.k],2)+' '+q.u;changed()}}
+    else if(q.type==='btn'){d.innerHTML=`<button class="btn" style="width:100%">${q.label(P)}</button>`;d.querySelector('button').onclick=q.act}
     else if(q.type==='sel'){d.innerHTML=`<div class="top"><span>${q.l}</span></div><select aria-label="${q.l}">${q.opts.map(([v,l])=>`<option value="${v}" ${v===P[q.k]?'selected':''}>${l}</option>`).join('')}</select>`;
       d.querySelector('select').onchange=e=>{P[q.k]=e.target.value;changed()}}
     else{const opts=typeof q.opts==='function'?q.opts(P):q.opts;d.innerHTML=`<div class="top"><span>${q.l}</span></div><div class="seg">${opts.map(([v,l])=>`<button data-v="${v}" aria-pressed="${v===String(P[q.k])}">${l}</button>`).join('')}</div>`;
@@ -710,17 +767,21 @@ addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))retu
 const cv=$('cv'),ctx=cv.getContext('2d');G.ctx=ctx;let W=0,Hh=0;
 function resize(){const r=$('stage').getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;Hh=r.height;cv.width=W*d;cv.height=Hh*d;G.dpr=d;if(V3)V3.resize()}
 new ResizeObserver(resize).observe($('stage'));
-let drag=null;cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,px:S.panX,py:S.panY};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(drag){S.panX=drag.px+e.clientX-drag.x;S.panY=drag.py+e.clientY-drag.y}});
-cv.addEventListener('pointerup',()=>drag=null);
+const toW=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-G.ox)/G.s,(G.oy-(e.clientY-r.top))/G.s]};
+function startDraw(){if(!M.pad)return;close3D();$('warn').style.display='none';S.drawing=true;S.stroke=[];S.zoom=1;S.panX=S.panY=0;$('drawBtn').textContent='✕ Cancelar dibujo';$('stage').classList.add('drawing')}
+function endDraw(){S.drawing=false;S.stroke=[];$('drawBtn').textContent='✎ Dibujar';$('stage').classList.remove('drawing')}
+$('drawBtn').onclick=()=>S.drawing?endDraw():startDraw();
+let drag=null;cv.addEventListener('pointerdown',e=>{if(S.drawing){S.pen=true;S.stroke=[toW(e)];cv.setPointerCapture(e.pointerId);return}drag={x:e.clientX,y:e.clientY,px:S.panX,py:S.panY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(S.drawing){if(S.pen){const q=toW(e),l=S.stroke[S.stroke.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>0.8)S.stroke.push(q)}return}if(drag){S.panX=drag.px+e.clientX-drag.x;S.panY=drag.py+e.clientY-drag.y}});
+cv.addEventListener('pointerup',()=>{drag=null;if(S.drawing&&S.pen){S.pen=false;if(M.padDone(P,S.stroke)){P.perfil='mano';endDraw();changed(true)}else{const w=$('warn');w.textContent=P.tipo==='tambor'?'Dibuja la ranura de arriba a abajo, recorriendo casi toda la altura.':'Dibuja una línea cerrada que rodee el eje (la cruz).';w.style.display='block';S.stroke=[]}}});
 cv.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaY<0?1.12:1/1.12,r=cv.getBoundingClientRect(),mx=e.clientX-r.left-W/2-S.panX,my=e.clientY-r.top-Hh/2-S.panY;S.zoom*=k;S.panX-=mx*(k-1);S.panY-=my*(k-1)},{passive:false});
-function draw2D(s){const d=G.dpr,[x0,y0,x1,y1]=M.bounds(P,CC),top=70,bot=60,sc=Math.min((W-40)/(x1-x0),(Hh-top-bot)/(y1-y0))*S.zoom;
+function draw2D(s){const d=G.dpr,[x0,y0,x1,y1]=S.drawing?M.padBounds(P,CC):M.bounds(P,CC),top=70,bot=60,sc=Math.min((W-40)/(x1-x0),(Hh-top-bot)/(y1-y0))*S.zoom;
   G.s=sc;G.ox=W/2+S.panX-(x0+x1)/2*sc;G.oy=top+(Hh-top-bot)/2+S.panY+(y0+y1)/2*sc;
   ctx.setTransform(d,0,0,d,0,0);ctx.fillStyle=C.paper;ctx.fillRect(0,0,W,Hh);
   const step=10*sc;if(step>5){ctx.lineWidth=1;
     const gx0=Math.floor(-G.ox/step),gy0=Math.floor(-G.oy/step);for(let i=gx0;i*step+G.ox<W;i++){ctx.strokeStyle=i%5?C.grid:C.grid2;ctx.beginPath();ctx.moveTo(G.ox+i*step+.5,0);ctx.lineTo(G.ox+i*step+.5,Hh);ctx.stroke()}
     for(let j=gy0;j*step+G.oy<Hh;j++){ctx.strokeStyle=j%5?C.grid:C.grid2;ctx.beginPath();ctx.moveTo(0,G.oy+j*step+.5);ctx.lineTo(W,G.oy+j*step+.5);ctx.stroke()}}
-  ctx.setTransform(d*sc,0,0,-d*sc,d*G.ox,d*G.oy);M.draw(G,P,CC,s);ctx.setTransform(d,0,0,d,0,0)}
+  ctx.setTransform(d*sc,0,0,-d*sc,d*G.ox,d*G.oy);if(S.drawing)M.pad(G,P,CC,S.stroke);else M.draw(G,P,CC,s);ctx.setTransform(d,0,0,d,0,0)}
 
 // ---------- gráfica ----------
 const gcv=$('graph'),gctx=gcv.getContext('2d');
@@ -732,7 +793,7 @@ function drawHist(){const r=gcv.getBoundingClientRect(),d=Math.min(2,devicePixel
   for(const v of[mn,0,S.rpm]){if(v<mn-1e-9)continue;gctx.textAlign='right';gctx.fillText(fmt(v,0),L-4,Y(v)+4);gctx.beginPath();gctx.moveTo(L,Y(v));gctx.lineTo(w-R,Y(v));gctx.stroke()}
   gctx.textAlign='center';gctx.fillText('últimos 8 s',w/2,h-6);
   for(const[j,col,lw]of[[1,C.motor,2],[2,C.out,2.2]]){gctx.beginPath();S.hist.forEach((q,i)=>{i?gctx.lineTo(X(q[0]),Y(q[j])):gctx.moveTo(X(q[0]),Y(q[j]))});gctx.strokeStyle=col;gctx.lineWidth=lw;gctx.stroke()}
-  $('graphCap').textContent=M.gy+'.'}
+  $('graphCap').textContent=(typeof M.gy==='function'?M.gy(P):M.gy)+'.'}
 function drawGraph(s){if(M.table)return;if(M.hist)return drawHist();if(!GR)GR=graphData();const r=gcv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(gcv.width!==Math.round(r.width*d)){gcv.width=r.width*d;gcv.height=r.height*d}
   const w=r.width,h=r.height,L=34,B=22,T=8,R=8;gctx.setTransform(d,0,0,d,0,0);gctx.clearRect(0,0,w,h);
   const X=i=>L+(w-L-R)*i/GR.N,Y=v=>T+(h-T-B)*(1-(v-GR.mn)/(GR.mx-GR.mn));
@@ -743,13 +804,13 @@ function drawGraph(s){if(M.table)return;if(M.hist)return drawHist();if(!GR)GR=gr
   const ns=GR.ys[0].length;for(let j=ns-1;j>=0;j--){gctx.beginPath();GR.ys.forEach((r,i)=>{i?gctx.lineTo(X(i),Y(r[j])):gctx.moveTo(X(i),Y(r[j]))});gctx.strokeStyle=j?C.steel2:C.out;gctx.lineWidth=j?1.2:2.2;gctx.stroke()}
   const u=frac(S.th*S.dir/GR.per),cx=L+(w-L-R)*u;gctx.strokeStyle=C.motor;gctx.lineWidth=1.5;gctx.beginPath();gctx.moveTo(cx,T);gctx.lineTo(cx,h-B);gctx.stroke();
   const yv=(s.ss||[s.s])[0];gctx.fillStyle=C.out;gctx.beginPath();gctx.arc(cx,Y(yv),4.5,0,TAU);gctx.fill();
-  $('graphCap').textContent=M.gy+' frente al '+(GR.per>TAU+1e-6?'número de vueltas del motor (v).':'ángulo girado por el motor.')+(GR.ys[0].length>1?' Azul: cilindro 1; gris: los demás.':'')}
+  $('graphCap').textContent=(typeof M.gy==='function'?M.gy(P):M.gy)+' frente al '+(GR.per>TAU+1e-6?'número de vueltas del motor (v).':'ángulo girado por el motor.')+(GR.ys[0].length>1?' Azul: cilindro 1; gris: los demás.':'')}
 
 // ---------- lectura ----------
 let lastRead=0;
 function readout(s){const e=1e-3,dv=(M.state(P,CC,S.th+e).s-M.state(P,CC,S.th-e).s)/(2*e)*S.dir*S.rpm*TAU/60;s.dv=dv;
   const r=M.read(P,CC,s,Math.abs(dv));$('bigLbl').textContent=r.lbl;$('big').innerHTML=`${r.big[0]} <small>${r.big[1]}</small>`;
-  $('facts').innerHTML=r.facts.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');const w=$('warn');w.textContent=r.warn||'';w.style.display=r.warn?'block':'none';
+  $('facts').innerHTML=r.facts.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');if(!S.drawing){const w=$('warn');w.textContent=r.warn||'';w.style.display=r.warn?'block':'none'}
   $('ang').value=Math.round(((S.th*S.dir*180/PI)%360+360)%360);$('angV').textContent=$('ang').value+'°'}
 
 // ---------- bucle ----------

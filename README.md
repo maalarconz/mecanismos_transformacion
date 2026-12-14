@@ -8,7 +8,7 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 
 | Mecanismo | Qué transforma | Se puede configurar |
 |---|---|---|
-| **Levas** | Giro → vaivén del seguidor | Leva de disco o de tambor, perfil (pera, corazón, caracol, ovalada), seguidor (punta, rodillo, plano), radio, carrera |
+| **Levas** | Giro → vaivén del seguidor | Leva de disco o de tambor; perfil pera, corazón, caracol, ovalada, excéntrica (excentricidad desde 0 mm) o **dibujado a mano**; seguidor lineal (punta, rodillo, plano) o angular (balancín) |
 | **Excéntrica** | Giro → vaivén | Seguidor plano o collar y biela, diámetro del disco, excentricidad, longitud de biela |
 | **Biela-manivela** | Giro ⇄ vaivén | Elemento motor (manivela o émbolo), radio de manivela, longitud de biela, diámetro del émbolo, descentrado |
 | **Cigüeñal** | Giro ⇄ vaivén de varios émbolos | 1, 2, 3, 4 o 6 cilindros, radio del codo, biela, diámetro (calcula la cilindrada) |
