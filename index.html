@@ -375,19 +375,19 @@ def({id:'yugo',name:'Yugo escocés',sub:'Giro → movimiento rectilíneo alterna
   formula:'x = r · cos θ<br>Carrera = 2 · r',
   gy:'Posición del yugo (mm)',
   params:[{k:'r',l:'Radio del tetón r',type:'num',min:15,max:50,step:1,v:30,u:'mm'}],
-  calc(p){return{rod:p.r+70,gx:2*p.r+60}},
+  calc(p){const gx=p.r+40;return{gx,rod:p.r+gx+12}},
   state(p,c,th){const px=p.r*Math.cos(th),py=p.r*Math.sin(th);return{a:th,px,py,s:px+p.r}},
-  bounds(p,c){return[-c.gx-40,-p.r-50,c.gx+40,p.r+40]},
+  bounds(p,c){const e=p.r+11+c.rod+10;return[-e,-p.r-50,e,p.r+40]},
   read(p,c,st,v){return{lbl:'Carrera del yugo',big:[fmt(2*p.r,0),'mm'],facts:[['Radio del tetón',fmt(p.r,0)+' mm'],['Posición actual',fmt(st.s)+' mm'],['Velocidad del yugo',fmt(v,0)+' mm/s'],['Velocidad máxima',fmt(p.r*S.rpm*TAU/60,0)+' mm/s']]}},
   yoke(p,x){const h=p.r+14;return{o:[[x-11,-h],[x+11,-h],[x+11,h],[x-11,h]],i:[[x-5.5,-p.r-5],[x+5.5,-p.r-5],[x+5.5,p.r+5],[x-5.5,p.r+5]]}},
   draw(g,p,c,st){const{rod,gx}=c;g.fixed(-p.r-28,-p.r-40,p.r+28,-p.r-28);g.rect(-8,-p.r-28,8,0,C.steel2);
     g.circ(0,0,p.r+12,C.brass);g.circ(0,0,6,C.steel);g.rarrow(0,0,p.r+20,S.dir,C.motor,1.1*PI);
-    g.rect(st.px-11-rod,-5,st.px+11+rod,5,C.out);const y=this.yoke(p,st.px);g.shape(y.o,C.out,[y.i]);g.circ(st.px,st.py,5,C.steel2);
+    g.rect(st.px-11-rod,-5,st.px-11,5,C.out);g.rect(st.px+11,-5,st.px+11+rod,5,C.out);const y=this.yoke(p,st.px);g.shape(y.o,C.out,[y.i]);g.circ(st.px,st.py,5,C.steel2);
     for(const s of[-1,1]){g.fixed(s*gx-14,8,s*gx+14,20);g.fixed(s*gx-14,-20,s*gx+14,-8)}
-    g.dimH(-p.r-18,-p.r,p.r,'2r = '+2*p.r+' mm');g.text(st.px+16,p.r+22,'Yugo',{al:'left',c:C.out})},
+    g.dimH(p.r+26,-p.r,p.r,'2r = '+2*p.r+' mm');g.text(st.px+16,-p.r-8,'Yugo',{al:'left',c:C.out})},
   b3(H,p,c){const{rod,gx}=c;H.board(this.bounds(p,c),-30);H.box(-p.r-28,-p.r-40,p.r+28,-p.r-28,-30,16,'frame');H.box(-8,-p.r-28,8,-6,-30,-16,'steel2');
     const d=H.group();H.ext(circPts(p.r+12,96),10,[],-10,'brass',d);H.cylZ(5,-5,14,p.r,0,'steel2',d);H.cylZ(5,-30,-5,0,0,'steel',d);
-    const y=H.group(),yk=this.yoke(p,0);H.ext(yk.o,8,[yk.i],6,'out',y);H.cylX(5,-11-rod,11+rod,0,6,'out',y);
+    const y=H.group(),yk=this.yoke(p,0);H.ext(yk.o,8,[yk.i],6,'out',y);H.cylX(5,-11-rod,-10.5,0,6,'out',y);H.cylX(5,10.5,11+rod,0,6,'out',y);
     for(const s of[-1,1])H.box(s*gx-14,-14,s*gx+14,-8,-30,14,'frame'),H.box(s*gx-14,8,s*gx+14,14,-30,14,'frame'),H.box(s*gx-14,-14,s*gx+14,14,-30,-2,'frame');
     return{upd:st=>{d.rotation.z=st.a;y.position.x=st.px}}}
 });
