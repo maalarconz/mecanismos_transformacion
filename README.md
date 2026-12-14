@@ -8,8 +8,7 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 
 | Mecanismo | Qué transforma | Se puede configurar |
 |---|---|---|
-| **Levas** | Giro → vaivén del seguidor | Leva de disco o de tambor; perfil pera, corazón, caracol, ovalada, excéntrica (excentricidad desde 0 mm) o **dibujado a mano**; seguidor lineal (punta, rodillo, plano) o angular (balancín) |
-| **Excéntrica** | Giro → vaivén | Seguidor plano o collar y biela, diámetro del disco, excentricidad, longitud de biela |
+| **Levas-Excéntricas** | Giro → vaivén del seguidor | Leva de disco o de tambor; perfil pera, corazón, caracol, ovalada, excéntrica (excentricidad desde 0 mm) o **dibujado a mano**; seguidor lineal (punta, rodillo, plano) o angular (balancín) |
 | **Biela-manivela** | Giro ⇄ vaivén | Elemento motor (manivela o émbolo), radio de manivela, longitud de biela, diámetro del émbolo, descentrado |
 | **Cigüeñal** | Giro ⇄ vaivén de varios émbolos | 1, 2, 3, 4 o 6 cilindros, radio del codo, biela, diámetro (calcula la cilindrada) |
 | **Manivela-biela-manivela** | Giro → giro o balanceo | Ejemplos (paralelas, balancín, doble manivela), las cuatro barras; comprueba la ley de Grashof |
@@ -30,13 +29,13 @@ En todos:
 - Diagrama de movimiento (posición de la salida frente al ángulo del motor) con un cursor que sigue a la animación. En la caja de cambios, tabla de marchas (pulsa una fila para meterla); en la rueda libre y el embrague, la velocidad de entrada y de salida de los últimos 8 segundos.
 - Explicación y fórmula de cada mecanismo.
 - Botón **🧊 3D** (tecla V): el mismo mecanismo en volumen, animado y sincronizado con el dibujo. Necesita conexión a internet para cargar Three.js.
-- Rojo = elemento motor (entrada); azul = elemento de salida.
+- Rojo = elemento motor (entrada); azul = elemento de salida. En 3D, los ejes y volantes que giran llevan unas franjas para que se aprecie el giro.
 
 ## Direcciones directas
 
 Cada mecanismo tiene su dirección, útil para enlazarlo en una tarea:
 `https://maalarconz.github.io/mecanismos_transformacion/?m=leva` (también `#leva` o la dirección corta `…/mecanismos_transformacion/leva`, que funciona gracias a `404.html`).
-Nombres: `leva`, `excentrica`, `biela`, `ciguenal`, `mbm`, `yugo`, `cremallera`, `tornillo`, `malta`, `trinquete`, `ruedalibre`, `embrague`, `caja`, `juntas`.
+Nombres: `leva`, `biela`, `ciguenal`, `mbm`, `yugo`, `cremallera`, `tornillo`, `malta`, `trinquete`, `ruedalibre`, `embrague`, `caja`, `juntas`.
 
 ## Uso
 

@@ -196,7 +196,7 @@ const LAWS={pera:u=>u<.25||u>.75?0:(1-Math.cos((u-.25)/.5*TAU))/2,corazon:u=>1-M
 LAWS.excentrica=u=>(1-Math.cos(TAU*u))/2;
 const interpC=(arr,u)=>{const n=arr.length,f=frac(u)*n,i=Math.floor(f),t=f-i;return arr[i%n]*(1-t)+arr[(i+1)%n]*t};
 function rayUp(pts){let b=-1e9;for(let i=0;i<pts.length;i++){const[a0,b0]=pts[i],[a1,b1]=pts[(i+1)%pts.length];if((a0<=0&&a1>0)||(a1<=0&&a0>0)){const y=b0+(b1-b0)*a0/(a0-a1);if(y>b)b=y}}return b}
-def({id:'leva',name:'Levas',sub:'Giro → movimiento rectilíneo o de vaivén',
+def({id:'leva',name:'Levas-Excéntricas',sub:'Giro → movimiento rectilíneo o de vaivén',
   desc:'La leva es una pieza que gira con su eje y empuja a un seguidor. En la leva de disco el seguidor se apoya en el borde (un muelle lo mantiene apoyado) y puede ser lineal, si sube y baja guiado, o angular, si es un balancín que oscila alrededor de un eje fijo. La excéntrica es la leva más sencilla: un disco circular cuyo eje no pasa por su centro; con excentricidad 0 es solo una rueda que gira y el seguidor no se mueve. En la leva de tambor el tetón del seguidor va metido en una ranura alrededor de un cilindro y se mueve paralelo al eje. La forma del perfil o de la ranura decide cómo se mueve el seguidor; puedes dibujarla tú a mano.',
   formula:'Carrera del seguidor = r<sub>máx</sub> − r<sub>mín</sub> (seguidor de punta)<br>Excéntrica: carrera = 2 · e',
   gy:p=>p.tipo==='disco'&&p.mov==='angular'?'Ángulo del balancín (°)':'Posición del seguidor (mm)',
@@ -281,7 +281,7 @@ def({id:'leva',name:'Levas',sub:'Giro → movimiento rectilíneo o de vaivén',
     if(r.filter(q=>!isNaN(q)).length<N*0.6)return false;p.manoD=smoothC(fillC(r),5).map(q=>Math.round(clamp(q,14,88)*10)/10);return true},
   b3(H,p,c){if(c.tam)return this.b3T(H,p,c);const R=c.R,ang=p.mov==='angular';H.board(this.bounds(p,c),-30);
     H.box(-R-24,-R-30,R+24,-R-18,-30,14,'frame');H.box(-8,-R-18,8,-6,-30,-14,'steel2');
-    const cam=H.group();H.ext(c.pts,16,[[0,0,5]],0,'brass',cam);H.cylZ(5,-30,14,0,0,'steel');H.cylZ(3,8,10,Math.max(9,c.rmin*0.55),0,'dark',cam);
+    const cam=H.group();H.ext(c.pts,16,[[0,0,5]],0,'brass',cam);H.cylZ(5,-30,14,0,0,'steel',cam);H.cylZ(3,8,10,Math.max(9,c.rmin*0.55),0,'dark',cam);
     if(ang){const[px,py]=c.P;H.box(px-14,py-34,px+14,py-26,-30,10,'frame');H.box(px-6,py-26,px+6,py-4,-30,-10,'steel2');H.cylZ(4.5,-30,18,px,py,'steel');
       const arm=H.group(null,px,py);H.ext(linkPts(0,0,c.La,0,9,7),6,[],13,'out',arm);H.cylZ(c.rr,-7,7,c.La,0,'steel',arm);H.cylZ(2.5,-9,16,c.La,0,'dark',arm);
       return{upd:st=>{cam.rotation.z=st.a;arm.rotation.z=st.ps}}}
@@ -305,38 +305,6 @@ def({id:'leva',name:'Levas',sub:'Giro → movimiento rectilíneo o de vaivén',
 });
 function fillC(v){const n=v.length,idx=v.map((q,i)=>isNaN(q)?-1:i).filter(i=>i>=0);return v.map((q,i)=>{if(!isNaN(q))return q;let a=i,b=i;while(isNaN(v[(a+n)%n]))a--;while(isNaN(v[b%n]))b++;const va=v[(a+n)%n],vb=v[b%n],t=(i-a)/(b-a);return va+(vb-va)*t})}
 function smoothC(v,w){const n=v.length;let o=v;for(let pass=0;pass<2;pass++){o=o.map((_,i)=>{let s=0;for(let k=-w;k<=w;k++)s+=o[(i+k+n)%n];return s/(2*w+1)})}return o}
-
-def({id:'excentrica',name:'Excéntrica',sub:'Giro → movimiento rectilíneo alternativo',
-  desc:'Una excéntrica es un disco circular cuyo eje de giro no pasa por su centro. Al girar, su borde se acerca y se aleja del eje, y empuja a un seguidor (como una leva) o arrastra una biela mediante un collar que abraza el disco. El movimiento de salida es suave y la carrera es el doble de la excentricidad.',
-  formula:'Carrera = 2 · e<br>Posición: y = e · cos θ (con seguidor plano)',
-  gy:'Posición de la salida (mm)',
-  params:[{k:'modo',l:'Salida',type:'seg',v:'plano',opts:[['plano','Seguidor plano'],['biela','Collar y biela']]},
-    {k:'D',l:'Diámetro del disco',type:'num',min:40,max:120,step:2,v:80,u:'mm'},
-    {k:'e',l:'Excentricidad e',type:'num',min:0,max:30,step:1,v:14,u:'mm'},
-    {k:'L',l:'Longitud de la biela',type:'num',min:100,max:220,step:5,v:150,u:'mm',show:p=>p.modo==='biela'}],
-  calc(p){const R=p.D/2,e=Math.min(p.e,R-10);return{R,e,warn:e<p.e?'La excentricidad no puede ser mayor que el radio del disco menos 10 mm.':''}},
-  state(p,c,th){const cx=-c.e*Math.sin(th),cy=c.e*Math.cos(th);let y,s;
-    if(p.modo==='plano'){y=cy+c.R;s=y-(c.R-c.e)}else{y=cy+Math.sqrt(p.L*p.L-cx*cx);s=y-(p.L-c.e)}return{a:th,cx,cy,y,s}},
-  bounds(p,c){const top=p.modo==='plano'?c.R+c.e+120:p.L+c.e+80;return[-c.R-c.e-30,-c.R-c.e-34,c.R+c.e+95,top]},
-  read(p,c,st,v){return{lbl:'Carrera de la salida',big:[fmt(2*c.e,0),'mm'],facts:[['Excentricidad',fmt(c.e,0)+' mm'],['Diámetro del disco',fmt(p.D,0)+' mm'],['Posición actual',fmt(st.s)+' mm'],['Velocidad de salida',fmt(v,0)+' mm/s']],warn:c.warn}},
-  draw(g,p,c,st){const{R,e}=c,M=R+e;g.fixed(-M-22,-M-30,M+22,-M-18);g.rect(-8,-M-18,8,0,C.steel2);
-    if(p.modo==='plano'){const Gy=M+30;g.fixed(-34,Gy,-6,Gy+22);g.fixed(6,Gy,34,Gy+22);g.rect(-5,st.y+6,5,st.y+110,C.out);g.rect(-M-6,st.y,M+6,st.y+6,C.out);
-      g.shape(circPts(R,96,st.cx,st.cy),C.brass,[[0,0,6]]);}
-    else{const Gy=p.L-e-28,H=2*e+70;g.fixed(-40,Gy,-14,Gy+H);g.fixed(14,Gy,40,Gy+H);
-      g.shape(circPts(R,96,st.cx,st.cy),C.brass,[[0,0,6]]);g.shape(circPts(R+9,96,st.cx,st.cy),C.steel,[circPts(R,96,st.cx,st.cy)]);
-      const a=Math.atan2(st.y-st.cy,-st.cx),[ex,ey]=[st.cx+(R+4)*Math.cos(a),st.cy+(R+4)*Math.sin(a)];g.shape(linkPts(ex,ey,0,st.y,8,8),C.steel);
-      g.rect(-13,st.y-14,13,st.y+14,C.out);g.circ(0,st.y,4,C.steel)}
-    g.circ(0,0,6,C.steel);g.circ(st.cx,st.cy,2.5,C.ink,null);g.line([[0,0],[st.cx,st.cy]],C.ink,1,[3,3]);g.rarrow(0,0,Math.min(20,R*0.45),S.dir,C.motor);
-    const y0=p.modo==='plano'?R-e:p.L-e,xd=M+55;g.dimV(xd,y0,y0+2*e,'2e = '+2*e+' mm');g.line([[8,st.y],[xd,st.y]],C.out,1.2,[4,4]);g.circ(xd,st.y,3.5,C.out,null);
-    g.text(M*0.75+8,-M*0.75,'Excéntrica',{al:'left',c:C.ink})},
-  b3(H,p,c){const{R,e}=c,M=R+e;H.board(this.bounds(p,c),-30);H.box(-M-22,-M-30,M+22,-M-18,-30,14,'frame');H.box(-8,-M-18,8,-6,-30,-14,'steel2');
-    const d=H.group();H.ext(circPts(R,96,0,e),16,[[0,0,5]],0,'brass',d);H.cylZ(5,-30,14,0,0,'steel');
-    let f,lk;if(p.modo==='plano'){const Gy=M+30;for(const[x0,x1]of[[-34,-6],[6,34]])H.box(x0,Gy,x1,Gy+22,-30,10,'frame');f=H.group();H.cylY(5,6,110,0,0,'out',f);H.box(-M-6,0,M+6,6,-12,12,'out',f)}
-    else{const Gy=p.L-e-28,Hh=2*e+70;for(const[x0,x1]of[[-40,-14],[14,40]])H.box(x0,Gy,x1,Gy+Hh,-30,12,'frame');
-      lk=H.group();H.ext(circPts(R+9,96),12,[[0,0,R+0.5]],0,'steel',lk);H.ext(linkPts(0,R+4,0,p.L,8,8),8,[],0,'steel',lk);
-      f=H.group();H.box(-13,-14,13,14,-12,12,'out',f);H.cylZ(4,-14,14,0,0,'steel2',f)}
-    return{upd:st=>{d.rotation.z=st.a;f.position.y=st.y;if(lk){lk.position.set(st.cx,st.cy,0);lk.rotation.z=Math.atan2(st.y-st.cy,-st.cx)-PI/2}}}}
-});
 
 def({id:'biela',name:'Biela-manivela',sub:'Giro ⇄ movimiento rectilíneo alternativo',
   desc:'La manivela gira alrededor de su eje y la biela une su extremo con el émbolo, que solo puede deslizar dentro del cilindro. Así un giro se convierte en un vaivén (bomba, compresor, sierra de vaivén) o, al revés, el vaivén del émbolo hace girar la manivela (motor de explosión, máquina de vapor). Los puntos muertos son las posiciones en que manivela y biela quedan alineadas.',
@@ -363,7 +331,7 @@ def({id:'biela',name:'Biela-manivela',sub:'Giro ⇄ movimiento rectilíneo alter
   b3(H,p,c){const R=p.D/2,pl=p.D*0.9,x0=c.mn-pl*0.3-12,x1=c.mx+pl*0.7+8;H.board(this.bounds(p,c),-30);
     H.box(-p.r-22,-p.r-34,p.r+22,-p.r-22,-30,16,'frame');H.box(-8,-p.r-22,8,-6,-30,-14,'steel2');
     const cyl=H.tubeX(R+1,R+7,x0,x1,p.e,0,'glass');H.box(x1,p.e-R-7,x1+10,p.e+R+7,-R-7,R+7,'frame');H.box(x0,p.e-R-7,x1,p.e-R-4,-30,-R+2,'frame');
-    const cr=H.group();H.ext(linkPts(0,0,p.r,0,Math.max(11,p.r*0.4),9),8,[],-10,'brass',cr);H.cylZ(4.5,-14,6,p.r,0,'steel2',cr);H.cylZ(5,-30,-6,0,0,'steel');
+    const cr=H.group();H.ext(linkPts(0,0,p.r,0,Math.max(11,p.r*0.4),9),8,[],-10,'brass',cr);H.cylZ(4.5,-14,6,p.r,0,'steel2',cr);H.cylZ(5,-30,-6,0,0,'steel',cr);
     const rod=H.group();H.ext(linkPts(0,0,c.L,0,9,7),6,[],0,'steel',rod);
     const pis=H.group();H.cylX(R-0.5,-pl*0.3,pl*0.7,0,0,p.motor==='embolo'?'motor':'out',pis);H.cylZ(4,-R+1,R-1,0,0,'steel2',pis);
     return{upd:st=>{cr.rotation.z=st.a;rod.position.set(st.px,st.py,0);rod.rotation.z=Math.atan2(p.e-st.py,st.x-st.px);pis.position.set(st.x,p.e,0)}}}
@@ -387,15 +355,15 @@ def({id:'ciguenal',name:'Cigüeñal',sub:'Giro ⇄ vaivén de varios émbolos',
     for(let i=0;i<c.n;i++){const x=xs[i];g.rect(x-R,yb,x+R,yt,C.glass,null)}
     for(let i=0;i<=c.n;i++){const x=i===0?-sp/2:i===c.n?xn+sp/2:xs[i]-sp/2;g.fixed(x-(i===0||i===c.n?8:13)+(i===0?0:0),yb,x+(i===0||i===c.n?8:13),yt);g.fixed(x-6,-p.r-36,x+6,-p.r-24);g.rect(x-5,-p.r-24,x+5,-8,C.steel2)}
     g.fixed(-sp/2-8,yt,xn+sp/2+8,yt+10);
-    g.rect(-sp/2-20,-7,xn+sp/2+20,7,C.steel);g.rect(xn+sp/2+20,-p.r-22,xn+sp/2+32,p.r+22,C.steel);
-    st.cyl.forEach((q,i)=>{const x=xs[i],al=q.z<0?0.55:1;g.rect(x-7,q.y,x+7,q.py,C.steel,C.ink,1.2,al);g.rect(x-R+1,q.py-p.D*0.25,x+R-1,q.py+p.D*0.45,C.out,C.ink,1.2,0.85);g.circ(x,q.py,3.5,C.steel2);
-      for(const s of[-1,1]){const wx=x+s*(pw/2+3);g.rect(wx-3,Math.min(0,q.y)-11,wx+3,Math.max(0,q.y)+11,C.brass)}g.rect(x-pw/2,q.y-6,x+pw/2,q.y+6,C.brass);
+    {const ed=[-sp/2-20];xs.forEach(x=>{ed.push(x-pw/2-6,x+pw/2+6)});ed.push(xn+sp/2+20);for(let k=0;k<ed.length;k+=2)g.rect(ed[k],-7,ed[k+1],7,C.steel)}g.rect(xn+sp/2+20,-p.r-22,xn+sp/2+32,p.r+22,C.steel);
+    st.cyl.forEach((q,i)=>{const x=xs[i];for(const s of[-1,1]){const wx=x+s*(pw/2+3);g.rect(wx-3,Math.min(0,q.y)-11,wx+3,Math.max(0,q.y)+11,C.brass)}g.rect(x-pw/2,q.y-6,x+pw/2,q.y+6,C.brass)});
+    st.cyl.forEach((q,i)=>{const x=xs[i];g.rect(x-7,q.y,x+7,q.py,C.steel);g.circ(x,q.y,7,C.steel);g.rect(x-R+1,q.py-p.D*0.25,x+R-1,q.py+p.D*0.45,C.out,C.ink,1.2,0.85);g.circ(x,q.py,3.5,C.steel2);
       g.text(x,yt+22,'Cilindro '+(i+1),{c:C.ink})});
     g.rarrow(-sp/2-34,0,16,S.dir,C.motor);g.text(xn+sp/2+26,-p.r-34,'Volante',{});g.text(-sp/2-34,-26,'Giro',{c:C.motor})},
   b3(H,p,c){const{L,sp,pw,xs}=c,R=p.D/2,yb=L-p.r-p.D*0.25-6,yt=L+p.r+p.D*0.45+6,xn=xs[c.n-1];H.ground(-p.r-36);
     xs.forEach(x=>H.tubeY(R+0.5,R+5,yb,yt,x,0,'glass'));H.box(-sp/2-8,yt,xn+sp/2+8,yt+8,-R-8,R+8,'frame');
     for(let i=0;i<=c.n;i++){const x=i===0?-sp/2:i===c.n?xn+sp/2:xs[i]-sp/2;H.box(x-6,-p.r-36,x+6,-p.r-24,-16,16,'frame');H.box(x-5,-p.r-24,x+5,-7,-8,8,'steel2')}
-    const cr=H.group();H.cylX(7,-sp/2-20,xn+sp/2+20,0,0,'steel',cr);H.cylX(p.r+22,xn+sp/2+20,xn+sp/2+32,0,0,'steel',cr);H.cylX(5,-sp/2-40,-sp/2-20,0,0,'motor',cr);
+    const cr=H.group();{const ed=[-sp/2-20];xs.forEach(x=>{ed.push(x-pw/2-6,x+pw/2+6)});ed.push(xn+sp/2+20);for(let k=0;k<ed.length;k+=2)H.cylX(7,ed[k],ed[k+1],0,0,'steel',cr)}H.cylX(p.r+22,xn+sp/2+20,xn+sp/2+32,0,0,'steel',cr);H.cylX(5,-sp/2-40,-sp/2-20,0,0,'motor',cr);
     c.ph.forEach((f,i)=>{const w=H.group(cr);w.rotation.x=f;const x=xs[i];for(const s of[-1,1]){const wx=x+s*(pw/2+3);H.box(wx-3,-14,wx+3,p.r+11,-12,12,'brass',w)}H.cylX(6,x-pw/2,x+pw/2,p.r,0,'brass',w)});
     const rods=[],pis=[];xs.forEach(x=>{const o=H.group(),inn=H.group(o);inn.rotation.y=PI/2;H.ext(linkPts(0,0,0,L,10,7),12,[],0,'steel',inn);rods.push(o);
       const pg=H.group();H.cylY(R-1,-p.D*0.25,p.D*0.45,0,0,'out',pg);pis.push(pg)});
@@ -418,7 +386,7 @@ def({id:'yugo',name:'Yugo escocés',sub:'Giro → movimiento rectilíneo alterna
     for(const s of[-1,1]){g.fixed(s*gx-14,8,s*gx+14,20);g.fixed(s*gx-14,-20,s*gx+14,-8)}
     g.dimH(-p.r-18,-p.r,p.r,'2r = '+2*p.r+' mm');g.text(st.px+16,p.r+22,'Yugo',{al:'left',c:C.out})},
   b3(H,p,c){const{rod,gx}=c;H.board(this.bounds(p,c),-30);H.box(-p.r-28,-p.r-40,p.r+28,-p.r-28,-30,16,'frame');H.box(-8,-p.r-28,8,-6,-30,-16,'steel2');
-    const d=H.group();H.ext(circPts(p.r+12,96),10,[],-10,'brass',d);H.cylZ(5,-5,14,p.r,0,'steel2',d);H.cylZ(5,-30,-5,0,0,'steel');
+    const d=H.group();H.ext(circPts(p.r+12,96),10,[],-10,'brass',d);H.cylZ(5,-5,14,p.r,0,'steel2',d);H.cylZ(5,-30,-5,0,0,'steel',d);
     const y=H.group(),yk=this.yoke(p,0);H.ext(yk.o,8,[yk.i],6,'out',y);H.cylX(5,-11-rod,11+rod,0,6,'out',y);
     for(const s of[-1,1])H.box(s*gx-14,-14,s*gx+14,-8,-30,14,'frame'),H.box(s*gx-14,8,s*gx+14,14,-30,14,'frame'),H.box(s*gx-14,-14,s*gx+14,14,-30,-2,'frame');
     return{upd:st=>{d.rotation.z=st.a;y.position.x=st.px}}}
@@ -443,7 +411,7 @@ def({id:'cremallera',name:'Piñón-cremallera',sub:'Giro ⇄ movimiento rectilí
     g.text(c.r+p.m+10,c.r+c.r*0.7,'Piñón',{al:'left',c:C.ink});g.text(st.X,yb-44,'Cremallera',{c:C.out})},
   b3(H,p,c){const L=p.S+2*c.r+6*c.pp,yb=-p.m*4;H.board(this.bounds(p,c),-30);H.box(-L/2-10,yb-16,L/2+10,yb-6,-30,14,'frame');
     for(const x of[-c.r-30,c.r+30])H.cylZ(4.5,-14,14,x,yb-1,'steel2');H.box(-14,c.r-6,14,c.r+6,-30,-14,'frame');
-    const g=H.group();g.position.y=c.r;H.ext(gearPts(p.Z,p.m),18,[[0,0,5]],0,'brass',g);H.cylZ(3,9,11,c.r*0.6,0,'dark',g);H.cylZ(5,-30,16,0,c.r,'steel');
+    const g=H.group();g.position.y=c.r;H.ext(gearPts(p.Z,p.m),18,[[0,0,5]],0,'brass',g);H.cylZ(3,9,11,c.r*0.6,0,'dark',g);H.cylZ(5,-30,16,0,0,'steel',g);
     const rk=H.group();H.ext(c.rack,18,[],0,'out',rk);
     return{upd:st=>{g.rotation.z=st.a;rk.position.x=st.X}}}
 });
@@ -495,8 +463,8 @@ def({id:'malta',name:'Cruz de Malta',sub:'Giro continuo → giro intermitente',
     g.rarrow(0,0,c.a+c.rp+12,S.dir,C.motor,0.6*PI);g.rarrow(Cc,0,c.Ro+12,-S.dir,C.out,0.3*PI);
     g.text(0,-c.a-c.rp-24,'Rueda motriz',{c:C.ink});g.text(Cc,-c.Ro-26,'Cruz',{c:C.out})},
   b3(H,p,c){const Cc=p.C,M=Math.max(c.Ro,c.a)+22;H.board(this.bounds(p,c),-30);H.box(-30,-M-12,Cc+30,-M,-30,16,'frame');
-    const w=H.group();w.position.x=Cc;H.ext(c.wh,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,10,Cc,0,'steel');
-    const d=H.group();H.ext(c.lk,12,[[0,0,5]],0,'steel',d);H.ext(linkPts(0,0,c.a,0,10,c.rp+4),6,[],-10,'brass',d);H.cylZ(c.rp,-13,6,c.a,0,'motor',d);H.cylZ(5,-30,10,0,0,'steel');
+    const w=H.group();w.position.x=Cc;H.ext(c.wh,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,10,0,0,'steel',w);
+    const d=H.group();H.ext(c.lk,12,[[0,0,5]],0,'steel',d);H.ext(linkPts(0,0,c.a,0,10,c.rp+4),6,[],-10,'brass',d);H.cylZ(c.rp,-13,6,c.a,0,'motor',d);H.cylZ(5,-30,10,0,0,'steel',d);
     return{upd:st=>{d.rotation.z=st.a;w.rotation.z=st.W+PI}}}
 });
 
@@ -577,7 +545,7 @@ def({id:'mbm',name:'Manivela-biela-manivela',sub:'Giro → giro o balanceo',
   b3(H,p,c){const m=Math.max(p.r1,p.r2)+20;H.board(this.bounds(p,c),-30);H.box(-30,-m-24,p.d+30,-m-12,-30,16,'frame');
     const g1=H.group(),g2=H.group(null,p.d);if(c.par){H.cylZ(p.r1+14,-12,0,0,0,'brass',g1);H.cylZ(p.r2+14,-12,0,0,0,'out',g2)}
     H.ext(linkPts(0,0,p.r1,0,9,7),6,[],4,'brass',g1);H.ext(linkPts(0,0,p.r2,0,9,7),6,[],4,'out',g2);H.cylZ(4,0,16,p.r1,0,'steel2',g1);H.cylZ(4,0,16,p.r2,0,'steel2',g2);
-    H.cylZ(5,-30,8,0,0,'steel');H.cylZ(5,-30,8,p.d,0,'steel');const cp=H.group();H.ext(linkPts(0,0,p.L,0,7,7),6,[],12,'steel',cp);
+    H.cylZ(5,-30,8,0,0,'steel',g1);H.cylZ(5,-30,8,0,0,'steel',g2);const cp=H.group();H.ext(linkPts(0,0,p.L,0,7,7),6,[],12,'steel',cp);
     return{upd:st=>{g1.rotation.z=st.a;g2.rotation.z=st.psi;cp.position.set(st.ax,st.ay,0);cp.rotation.z=Math.atan2(st.by-st.ay,st.bx-st.ax)}}}
 });
 
@@ -605,7 +573,7 @@ def({id:'trinquete',name:'Trinquete',sub:'Vaivén → giro en un solo sentido',
     const o=[];for(let i=0;i<=30;i++){const a=PI/2-c.A+2*c.A*i/30;o.push([(R+62)*Math.cos(a),(R+62)*Math.sin(a)])}g.line(o,C.motor,1.5,[5,4]);
     g.text(lv[1][0]*1.12,lv[1][1]*1.12+12,'Palanca',{c:C.motor});g.text(hp.hg[0]-24,hp.hg[1]+12,'Gatillo fijo',{al:'right'});g.text(R*0.7+12,-R*0.75,'Rueda',{al:'left',c:C.out})},
   b3(H,p,c){const R=p.R,hb=c.hb;H.board(this.bounds(p,c),-30);H.box(-R-24,-R-34,R+24,-R-22,-30,16,'frame');H.box(-8,-R-22,8,-6,-30,-14,'steel2');
-    const w=H.group();H.ext(c.pts,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,22,0,0,'steel');
+    const w=H.group();H.ext(c.pts,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,22,0,0,'steel',w);
     const lv=H.group();H.ext(linkPts(0,0,0,R+50,10,7),6,[[0,0,5]],12,'motor',lv);H.cylZ(6,12,40,0,R+50,'steel2',lv);
     const q0=this.pawl(c,c.phi0,hb,R+16,0.32),Ln=Math.hypot(q0.tip[0]-q0.hg[0],q0.tip[1]-q0.hg[1]);const mk=()=>{const g=H.group();H.ext(linkPts(0,0,Ln,0,4,2),8,[],0,'brass',g);g.userData.Ln=Ln;return g};const hp=mk(),dp=mk();const h0=this.pawl(c,0,hb,R+16,0.32).hg;H.box(h0[0]-12,h0[1]-6,h0[0]-2,h0[1]+18,-30,6,'frame');
     const set=(g,q)=>{g.position.set(q.hg[0],q.hg[1],0);g.rotation.z=Math.atan2(q.tip[1]-q.hg[1],q.tip[0]-q.hg[0]);g.scale.x=Math.hypot(q.tip[0]-q.hg[0],q.tip[1]-q.hg[1])/g.userData.Ln};
@@ -665,7 +633,7 @@ def({id:'embrague',name:'Embrague',sub:'Une y separa el motor de la transmisión
     this.spin(g,120,132,50,st.a2,12,C.out);
     g.text(-45,96,'Volante (motor)',{c:C.motor});g.text(-33,-74,'Disco',{dy:-14});g.text(bx+36,96,'Pedal '+p.ped+' %',{al:'left'});g.text(126,62,'Salida',{c:C.out})},
   b3(H,p,c){const gp=c.gap;H.ground(-96);H.box(-150,-96,170,-88,-60,60,'frame');H.box(-120,-88,-108,-8,-14,14,'frame');H.box(140,-88,152,-8,-14,14,'frame');
-    const a1=H.group(),a2=H.group();H.cylX(6,-145,-38,0,0,'steel',a1);H.cylX(78,-52,-38,0,0,'motor',a1);H.cylX(22,-38,-30,0,0,'steel2',a1).visible=false;
+    const a1=H.group(),a2=H.group();H.cylX(6,-145,-38,0,0,'steel',a1);H.cylX(78,-52,-38,0,0,'motor',a1);
     const cov=H.tubeX(70,74,-38,10,0,0,'motor',a1);H.box(4,-74,10,74,-4,4,'motor',a1);
     const pp=H.group(a1);H.tubeX(14,64,-28,-20,0,0,'steel2',pp);for(let k=0;k<6;k++){const a=k*TAU/6;H.cylX(4,-20,4,44*Math.cos(a),44*Math.sin(a),'dark',pp)}
     H.cylX(6,-10,160,0,0,'steel',a2);const ds=H.group(a2);H.tubeX(22,62,-37,-29,0,0,'dark',ds);H.cylX(22,-36,-30,0,0,'out',ds);H.cylX(50,120,132,0,0,'out',a2);H.box(120,40,132,50,-4,4,'steel',a2);
@@ -730,7 +698,7 @@ def({id:'juntas',name:'Juntas de transmisión',sub:'Giro → giro entre ejes no 
       if(balls)balls.userData.inner.rotation.x=st.a}}}
 });
 
-ORDER.splice(0,ORDER.length,'leva','excentrica','biela','ciguenal','mbm','yugo','cremallera','tornillo','malta','trinquete','ruedalibre','embrague','caja','juntas');
+ORDER.splice(0,ORDER.length,'leva','biela','ciguenal','mbm','yugo','cremallera','tornillo','malta','trinquete','ruedalibre','embrague','caja','juntas');
 // ---------- estado ----------
 const S={R:{t:0,w1:0,w2:0,a1:0,a2:0},hist:[],m:'leva',P:{},th:0,rpm:20,dir:1,slow:1,run:true,zoom:1,panX:0,panY:0,outAng:0,sleeve:0};
 for(const id of ORDER){S.P[id]={};for(const q of MECH[id].params)S.P[id][q.k]=q.v}
@@ -852,9 +820,13 @@ function init3D(T,OrbitControls,RoomEnvironment){
     ext(pts,dep,holes=[],z,col,par){const s=new T.Shape(pts.map(([x,y])=>new T.Vector2(x,y)));for(const h of holes){const pa=new T.Path();if(h.length===3&&typeof h[0]==='number')pa.absarc(h[0],h[1],h[2],0,TAU,true);else pa.setFromPoints(h.map(([x,y])=>new T.Vector2(x,y)));s.holes.push(pa)}
       const g=new T.ExtrudeGeometry(s,{depth:dep,bevelEnabled:true,bevelThickness:0.5,bevelSize:0.4,bevelSegments:1,curveSegments:32});g.translate(0,0,z-dep/2);return add(g,col,par)},
     box(x0,y0,x1,y1,z0,z1,col,par){const m=add(new T.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0)),col,par);m.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);return m},
-    cylX(r,x0,x1,y,z,col,par){const g=new T.CylinderGeometry(r,r,Math.abs(x1-x0),40);g.rotateZ(PI/2);const m=add(g,col,par);m.position.set((x0+x1)/2,y,z);return m},
+    mark(m,ax,r,len,col){if(!m.parent||m.parent===root||r<5||col==='glass'||ax==='y')return;const mc=col==='steel'||col==='steel2'||col==='brass'||col==='frame'?'dark':'board',L=Math.abs(len),w=Math.max(2.2,r*0.5),g=new T.Group();
+      for(const a of[0,PI]){const st=new T.Mesh(new T.BoxGeometry(L+0.3,w,1.4),mat(mc));st.position.set(0,(r-0.2)*Math.cos(a),(r-0.2)*Math.sin(a));st.rotation.x=a;g.add(st)}
+      if(r>=12)for(const sx of[-1,1]){const fb=new T.Mesh(new T.BoxGeometry(1.4,r*0.8,Math.max(3,r*0.14)),mat(mc));fb.position.set(sx*(L/2+0.4),r*0.5,0);g.add(fb)}
+      if(ax==='z')g.rotation.y=-PI/2;g.position.copy(m.position);m.parent.add(g)},
+    cylX(r,x0,x1,y,z,col,par){const g=new T.CylinderGeometry(r,r,Math.abs(x1-x0),40);g.rotateZ(PI/2);const m=add(g,col,par);m.position.set((x0+x1)/2,y,z);this.mark(m,'x',r,x1-x0,col);return m},
     cylY(r,y0,y1,x,z,col,par){const m=add(new T.CylinderGeometry(r,r,Math.abs(y1-y0),40),col,par);m.position.set(x,(y0+y1)/2,z);return m},
-    cylZ(r,z0,z1,x,y,col,par){const g=new T.CylinderGeometry(r,r,Math.abs(z1-z0),40);g.rotateX(PI/2);const m=add(g,col,par);m.position.set(x,y,(z0+z1)/2);return m},
+    cylZ(r,z0,z1,x,y,col,par){const g=new T.CylinderGeometry(r,r,Math.abs(z1-z0),40);g.rotateX(PI/2);const m=add(g,col,par);m.position.set(x,y,(z0+z1)/2);this.mark(m,'z',r,z1-z0,col);return m},
     cone(r,h,col,par){return add(new T.ConeGeometry(r,h,32),col,par)},
     tube(ri,ro,len){const s=new T.Shape();s.absarc(0,0,ro,0,TAU,false);const pa=new T.Path();pa.absarc(0,0,ri,0,TAU,true);s.holes.push(pa);const g=new T.ExtrudeGeometry(s,{depth:len,bevelEnabled:false,curveSegments:48});g.translate(0,0,-len/2);return g},
     tubeX(ri,ro,x0,x1,y,z,col,par){const g=this.tube(ri,ro,Math.abs(x1-x0));g.rotateY(PI/2);const m=add(g,col,par);m.position.set((x0+x1)/2,y,z);return m},
@@ -880,7 +852,7 @@ function init3D(T,OrbitControls,RoomEnvironment){
 
 // ---------- arranque ----------
 const q=new URLSearchParams(location.search),start=(q.get('m')||q.get('r')||location.hash.slice(1)||'').toLowerCase();
-buildNav();selectMech(MECH[start]?start:'leva');resize();requestAnimationFrame(loop);
+if(start==='excentrica'){S.P.leva.perfil='excentrica'}buildNav();selectMech(MECH[start]?start:'leva');resize();requestAnimationFrame(loop);
 </script>
 </body>
 </html>
