@@ -417,7 +417,7 @@ def({id:'cremallera',name:'Piñón-cremallera',sub:'Giro ⇄ movimiento rectilí
     g.rect(c.L0+X,yb,c.L1+X,-1.25*p.m,C.out,C.ink,1);
     c.teeth.forEach((t,i)=>{const d=st.dy[i];if(t.spr){g.rect(t.xc+X-c.pp/4-2,yb+1,t.xc+X+c.pp/4+2,-1.25*p.m+d,C.paper,null);g.springL(t.xc+X,yb+2,t.xc+X,-1.25*p.m+d,c.pp*0.35,4,C.ink)}
       g.shape(movePts(c.tooth(t.xc),X,d),t.spr?C.motor:C.out,[],C.ink,1)});
-    g.shape(rotPts(c.gp,st.a,0,c.r),C.brass,[[0,c.r,6]],C.ink,1);g.circ(0,c.r,6,C.steel);const[kx,ky]=rot(c.r*0.6,0,st.a);g.circ(kx,ky,3,C.ink,null);
+    g.shape(rotPts(c.gp,st.a,0,c.r),C.brass,[[0,c.r,6]],C.ink,1);g.circ(0,c.r,6,C.steel);const[kx,ky]=rot(c.r*0.6,0,st.a);g.circ(kx,ky+c.r,3,C.ink,null);
     g.rarrow(0,c.r,Math.min(c.r*0.55,24),S.dir,C.motor);if(!st.end||p.fin==='muelle')g.arrow(X-30,yb-30,X+30,yb-30,C.out,true);
     g.text(c.r+p.m+10,c.r+c.r*0.7,'Piñón',{al:'left',c:C.ink});g.text(X,yb-44,'Cremallera',{c:C.out});
     g.text(c.teeth[0].xc+X,yb-18,'muelles',{c:C.motor,sz:12});g.text(c.teeth[c.teeth.length-1].xc+X,yb-18,'muelles',{c:C.motor,sz:12})},
@@ -431,21 +431,26 @@ def({id:'cremallera',name:'Piñón-cremallera',sub:'Giro ⇄ movimiento rectilí
 def({id:'tornillo',name:'Tornillo-tuerca',sub:'Giro → movimiento rectilíneo lento',
   desc:'Al girar un tornillo (husillo) cuya tuerca no puede girar, la tuerca avanza a lo largo del tornillo. En cada vuelta avanza el paso de la rosca (o el paso por el número de entradas si la rosca tiene varias). Da movimientos lentos y con mucha fuerza: tornillos de banco, gatos de coche, carros de torno y fresadoras.',
   formula:'Avance por vuelta = paso · entradas<br>v = paso · entradas · n / 60',
-  gy:'Posición de la tuerca (mm)',per:(p,c)=>TAU*2*p.S/c.lead,
-  params:[{k:'pas',l:'Paso de la rosca',type:'num',min:2,max:10,step:0.5,v:5,u:'mm'},
+  hist:true,gy:'Posición de la tuerca (mm) en los últimos 8 s',hrange:(p,c)=>[0,p.S],
+  params:[{k:'ini',type:'btn',label:()=>'⟲ Volver al inicio',act:()=>{S.R={t:S.R.t||0};S.hist=[]}},
+    {k:'pas',l:'Paso de la rosca',type:'num',min:2,max:10,step:0.5,v:5,u:'mm'},
     {k:'k',l:'Entradas de la rosca',type:'seg',v:'1',opts:[['1','1'],['2','2'],['3','3']]},
     {k:'S',l:'Recorrido de la tuerca',type:'num',min:40,max:200,step:10,v:120,u:'mm'}],
   calc(p){const lead=p.pas*(+p.k),d=26,nl=36;return{lead,d,nl,Ls:p.S+nl+40}},
-  state(p,c,th){const X=tri(th/TAU*c.lead,p.S);return{X,a:X/c.lead*TAU,s:X}},
+  tick(p,c,dth,dt){const R=S.R;if(R.X===undefined){R.X=0;R.a=0}R.X=clamp(R.X,0,p.S);
+    if(dth){const nx=clamp(R.X+dth/TAU*c.lead,0,p.S);R.a+=(nx-R.X)/c.lead*TAU;R.X=nx}
+    if(dt){R.t=(R.t||0)+dt;histPush(null,R.X)}},
+  state(p,c){const R=S.R,X=R.X??0,a=R.a??0,stop=(X>=p.S-1e-6&&S.dir>0)||(X<=1e-6&&S.dir<0);
+    return{X,a,s:X,stop,state:stop?'parado al final':'avanzando'}},
   bounds(p,c){return[-60,-c.d/2-50,c.Ls+30,c.d/2+50]},
-  read(p,c,st,v){return{lbl:'Avance por vuelta',big:[fmt(c.lead),'mm'],facts:[['Paso',fmt(p.pas)+' mm'],['Entradas',p.k],['Velocidad de la tuerca',fmt(c.lead*S.rpm/60,2)+' mm/s'],['Posición actual',fmt(st.s)+' mm'],['Vueltas en todo el recorrido',fmt(p.S/c.lead,1)]]}},
+  read(p,c,st,v){return{lbl:'Avance por vuelta',big:[fmt(c.lead),'mm'],facts:[['Paso',fmt(p.pas)+' mm'],['Entradas',p.k],['Velocidad de la tuerca',fmt(st.stop?0:c.lead*S.rpm/60,2)+' mm/s'],['Posición actual',fmt(st.s)+' de '+p.S+' mm'],['Vueltas en todo el recorrido',fmt(p.S/c.lead,1)],['Estado',st.state]]}},
   draw(g,p,c,st){const{d,nl,Ls}=c,R=d/2,xn=20+nl/2+st.X;g.fixed(-14,-R-40,Ls+14,-R-30);g.fixed(-14,-R-30,0,R+8);g.fixed(Ls,-R-30,Ls+14,R+8);
     g.rect(0,-R*0.78,Ls,R*0.78,C.steel);const off=(st.a/TAU*c.lead)%p.pas;
     g.ctx.save();g.ctx.beginPath();g.ctx.rect(0,-R,Ls,2*R);g.ctx.clip();for(let x=off-p.pas*2;x<Ls+p.pas*2;x+=p.pas){g.shape([[x-p.pas*0.4,-R],[x-p.pas*0.05,-R],[x+p.pas*0.4,R],[x+p.pas*0.05,R]],C.steel2,[],C.ink,0.8)}g.ctx.restore();
     g.line([[0,R],[Ls,R]],C.ink,1);g.line([[0,-R],[Ls,-R]],C.ink,1);
     g.rect(xn-nl/2,-R-30,xn+nl/2,-R-6,C.out);g.rect(xn-nl/2,-R-6,xn+nl/2,R+8,C.out);g.rect(xn-nl/2-14,R+8,xn+nl/2+14,R+16,C.out);
     g.rect(-40,-6,0,6,C.steel);g.rect(-46,-R-18,-38,R+18,C.motor);g.text(-42,R+30,'Volante',{c:C.motor});
-    g.arrow(xn-20,R+34,xn+20,R+34,C.out,true);g.text(xn,R+48,'Tuerca',{c:C.out});g.dimH(-R-48,20+nl/2,20+nl/2+p.S,'recorrido = '+p.S+' mm')},
+    if(!st.stop)g.arrow(xn-20,R+34,xn+20,R+34,C.out,true);g.text(xn,R+48,'Tuerca',{c:C.out});if(st.stop)g.text(-42,R+50,'■ Motor parado',{c:C.motor});g.dimH(-R-48,20+nl/2,20+nl/2+p.S,'recorrido = '+p.S+' mm')},
   b3(H,p,c){const{d,nl,Ls}=c,R=d/2;H.ground(-R-40);H.box(-14,-R-40,Ls+14,-R-30,-24,24,'frame');H.box(-14,-R-30,0,R+8,-16,16,'frame');H.box(Ls,-R-30,Ls+14,R+8,-16,16,'frame');
     const sc=H.group();H.cylX(R*0.78,0,Ls,0,0,'steel',sc);for(let j=0;j<+p.k;j++)H.helixX(R-p.pas*0.22,p.pas*0.24,0,Ls,c.lead,j/(+p.k)*TAU,'steel2',sc);
     H.cylX(6,-40,0,0,0,'steel',sc);H.wheelX(R+18,-46,'motor',sc);
