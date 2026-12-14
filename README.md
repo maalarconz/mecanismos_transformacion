@@ -20,7 +20,7 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 | **Rueda libre** | Arrastra en un sentido, libre en el otro | Bicicleta con plato, cadena y rueda. «Tú pedaleas» (arrastra el pedal), pedalear y parar, hacia atrás o irregular; rozamiento |
 | **Embrague** | Une y separa motor y salida | Pedal que se arrastra con el ratón (embragado, patinando, desembragado), diafragma, disco con estrías, carga |
 | **Caja de cambios** | Giro → giro con otra velocidad y sentido | 3, 4 o 5 marchas; palanca de cambios que se arrastra por la rejilla en H (R, N, 1ª…) y tacómetro del eje de salida |
-| **Juntas de transmisión** | Giro entre ejes no alineados | Rígida de platos (clásica), cardán, homocinética, Oldham y flexible; ángulo o desplazamiento entre ejes |
+| **Juntas de transmisión** | Giro entre ejes no alineados | Rígida de platos (clásica), cardán, doble cardán con tres ejes (en fase o giradas 90°), homocinética, Oldham y flexible (hasta 5°); ángulo o desplazamiento entre ejes |
 
 En todos:
 

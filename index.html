@@ -196,7 +196,7 @@ const LAWS={pera:u=>u<.25||u>.75?0:(1-Math.cos((u-.25)/.5*TAU))/2,corazon:u=>1-M
 LAWS.excentrica=u=>(1-Math.cos(TAU*u))/2;
 const interpC=(arr,u)=>{const n=arr.length,f=frac(u)*n,i=Math.floor(f),t=f-i;return arr[i%n]*(1-t)+arr[(i+1)%n]*t};
 function rayUp(pts){let b=-1e9;for(let i=0;i<pts.length;i++){const[a0,b0]=pts[i],[a1,b1]=pts[(i+1)%pts.length];if((a0<=0&&a1>0)||(a1<=0&&a0>0)){const y=b0+(b1-b0)*a0/(a0-a1);if(y>b)b=y}}return b}
-def({id:'leva',name:'Levas-Excéntricas',sub:'Giro → movimiento rectilíneo o de vaivén',
+def({id:'leva',fitk:p=>p.tipo,name:'Levas-Excéntricas',sub:'Giro → movimiento rectilíneo o de vaivén',
   desc:'La leva es una pieza que gira con su eje y empuja a un seguidor. En la leva de disco el seguidor se apoya en el borde (un muelle lo mantiene apoyado) y puede ser lineal, si sube y baja guiado, o angular, si es un balancín que oscila alrededor de un eje fijo. La excéntrica es la leva más sencilla: un disco circular cuyo eje no pasa por su centro; con excentricidad 0 es solo una rueda que gira y el seguidor no se mueve. En la leva de tambor el tetón del seguidor va metido en una ranura alrededor de un cilindro y se mueve paralelo al eje. La forma del perfil o de la ranura decide cómo se mueve el seguidor; puedes dibujarla tú a mano.',
   formula:'Carrera del seguidor = r<sub>máx</sub> − r<sub>mín</sub> (seguidor de punta)<br>Excéntrica: carrera = 2 · e',
   gy:p=>p.tipo==='disco'&&p.mov==='angular'?'Ángulo del balancín (°)':'Posición del seguidor (mm)',
@@ -523,11 +523,11 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
   sideGear(g,x,yc,z,m,rt,fill,al=1,dash,t=7){const ra=m*z/2+m;g.rect(x-t,yc-ra,x+t,yc+ra,fill,C.ink,1.1,al,dash);
     if(dash)return;const o=[];for(let k=0;k<z;k++){const a=rt+k*TAU/z;if(Math.cos(a)<0)o.push(yc+(ra-m*0.4)*Math.sin(a))}for(const y of o)g.line([[x-t,y],[x+t,y]],C.ink,0.7)},
   draw(g,p,c,st){const{A,gs,xl,m}=c;g.rect(-20,-56,xl+40,A+56,null,C.mute,1,1,[6,4]);g.text(xl+36,A+46,'Carcasa',{al:'right'});
+    {const q=gs[0];this.sideGear(g,q.x,c.yi,c.zid,m,st.g[0].rid,IDLE,1,null,12);g.text(q.x-16,c.yi,'Rueda loca',{al:'right',c:IDLE,b:700})}
     g.rect(-60,A-6,xl+22,A+6,C.steel);g.rect(10,-6,xl+80,6,C.steel);g.rect(-68,A-18,-56,A+18,C.motor);g.text(-62,A+30,'Motor',{c:C.motor});g.rect(xl+76,-16,xl+86,16,C.out);g.text(xl+81,-28,'Salida',{c:C.out});
     for(let k=0;k<6;k++){const a=S.outAng+k*TAU/6;if(Math.cos(a)<0)g.line([[10,4.5*Math.sin(a)],[xl+80,4.5*Math.sin(a)]],C.ink,0.6)}
     for(let k=0;k<6;k++){const a=st.a+k*TAU/6;if(Math.cos(a)<0)g.line([[-60,A+4.5*Math.sin(a)],[xl+22,A+4.5*Math.sin(a)]],C.ink,0.6)}
     gs.forEach((q,i)=>{const s=st.g[i],on=c.sel===q;
-      if(q.rev){this.sideGear(g,q.x,c.yi,c.zid,m,s.rid,IDLE,1,null,12);g.text(q.x-16,c.yi,'Rueda loca',{al:'right',c:IDLE,b:700})}
       this.sideGear(g,q.x,A,q.zi,m,s.ri,C.steel);this.sideGear(g,q.x,0,q.zo,m,s.ro,on?C.out:C.brass);
       g.text(q.x,-m*q.zo/2-m-12,q.rev?'R':q.n+'ª',{c:on?C.out:C.ink,b:700,sz:15})});
     const sx=S.sleeve;g.rect(sx-6,-17,sx+6,17,c.sel?C.out:C.steel2);for(let k=0;k<6;k++){const a=S.outAng+k*TAU/6;if(Math.cos(a)<0)g.line([[sx-6,15*Math.sin(a)],[sx+6,15*Math.sin(a)]],C.ink,0.6)}
@@ -789,37 +789,87 @@ def({id:'embrague',name:'Embrague',sub:'Une y separa el motor de la transmisión
 const v3=(x,y,z)=>[x,y,z],cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm3=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)};
 function cardanOut(phi,be){const a=[0,Math.cos(phi),Math.sin(phi)],o=[Math.cos(be),-Math.sin(be),0],b=norm3(cross3(o,a)),c=Math.cos(be),s=Math.sin(be),bl=[c*b[0]-s*b[1],s*b[0]+c*b[1],b[2]];
   const raw=Math.atan2(-bl[1],bl[2]);return{psi:phi+((raw-phi)%TAU+3*PI)%TAU-PI,a,b,o}}
+const UJ={u:t=>[Math.cos(t),Math.sin(t),0],ey:t=>[-Math.sin(t),Math.cos(t),0],
+  pin(t,th){const e=UJ.ey(t);return[e[0]*Math.cos(th),e[1]*Math.cos(th),Math.sin(th)]},
+  ang(v,t){const e=UJ.ey(t);return Math.atan2(v[2],v[0]*e[0]+v[1]*e[1])},near:(x,r)=>r+((x-r)%TAU+3*PI)%TAU-PI,
+  step(tIn,tOut,thIn){const a=UJ.pin(tIn,thIn),b=norm3(cross3(UJ.u(tOut),a));return{a,b,r:UJ.near(UJ.ang(b,tOut)-PI/2,thIn)}},
+  chain(p,c,th){if(p.tipo!=='doble'){const j=UJ.step(0,-c.be,th);return{th2:j.r,j1:j}}const d=p.fase==='90'?PI/2:0,j1=UJ.step(0,-c.be,th),j2=UJ.step(-c.be,0,j1.r+PI/2+d);return{th2:j1.r,th3:j2.r-PI/2-d,j1,j2}}};
+function hull2(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
+  for(const p of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of P.slice().reverse()){while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}return lo.slice(0,-1).concat(up.slice(0,-1))}
 def({id:'juntas',name:'Juntas de transmisión',sub:'Giro → giro entre ejes no alineados',
-  desc:'Las juntas (acoplamientos) unen dos ejes para que el giro pase de uno a otro. La rígida de platos (clásica) solo sirve si los ejes están perfectamente alineados. La cardán une ejes que se cortan formando un ángulo, pero el eje de salida no gira a velocidad constante: se adelanta y se retrasa dos veces por vuelta (fíjate en la gráfica). La homocinética, con bolas en unas pistas, transmite el giro a velocidad constante aunque haya ángulo: la llevan los coches de tracción delantera. La de Oldham une ejes paralelos algo desplazados con un disco intermedio en cruz que se desliza. La flexible, con una pieza de goma, admite pequeñas desalineaciones y amortigua golpes.',
-  formula:'Cardán: tan φ₂ = tan φ₁ / cos β<br>ω₂/ω₁ varía entre cos β y 1/cos β',
-  gy:'Relación de velocidades ω₂ / ω₁',
-  params:[{k:'tipo',l:'Tipo de junta',type:'sel',v:'cardan',opts:[['rigida','Rígida de platos (clásica)'],['cardan','Cardán'],['homo','Homocinética'],['oldham','Oldham'],['flexible','Flexible']]},
-    {k:'be',l:'Ángulo entre ejes β',type:'num',min:0,max:45,step:1,v:30,u:'°',show:p=>['cardan','homo','flexible'].includes(p.tipo)},
+  desc:'Las juntas (acoplamientos) unen dos ejes para que el giro pase de uno a otro. La rígida de platos (clásica) solo sirve si los ejes están perfectamente alineados. La cardán une ejes que se cortan formando un ángulo: dos horquillas unidas por una cruceta. Pero el eje de salida no gira a velocidad constante: se adelanta y se retrasa dos veces por vuelta (fíjate en la gráfica). Por eso es muy común montar dos cardanes con un eje intermedio (como en la transmisión de un camión o de un coche de tracción trasera): si los ejes de entrada y salida son paralelos y las dos horquillas del eje intermedio están en el mismo plano (en fase), la irregularidad de la primera junta se compensa con la de la segunda y la salida gira a velocidad constante; si se montan giradas 90°, la irregularidad se duplica. La homocinética, con bolas que van en unas pistas y se mantienen en el plano bisector del ángulo, transmite el giro a velocidad constante aunque haya ángulo: la llevan los coches de tracción delantera. La de Oldham une ejes paralelos algo desplazados con un disco intermedio que tiene una lengüeta en cada cara, cruzadas a 90°: cada lengüeta se desliza en la ranura de uno de los platos. La flexible, con una pieza de goma, admite pequeñas desalineaciones (unos pocos grados) y amortigua golpes.',
+  formula:'Cardán: tan φ₂ = tan φ₁ / cos β<br>ω₂/ω₁ varía entre cos β y 1/cos β<br>Doble cardán en fase: φ₃ = φ₁',
+  gy:p=>p.tipo==='doble'?'Relación de velocidades ω₃ / ω₁':'Relación de velocidades ω₂ / ω₁',
+  fitk:p=>p.tipo,
+  gleg:p=>p.tipo==='doble'?' Azul: eje de salida; gris: eje intermedio.':'',
+  params:[{k:'tipo',l:'Tipo de junta',type:'sel',v:'cardan',opts:[['rigida','Rígida de platos (clásica)'],['cardan','Cardán'],['doble','Doble cardán (tres ejes)'],['homo','Homocinética'],['oldham','Oldham'],['flexible','Flexible']]},
+    {k:'be',l:'Ángulo entre ejes β',type:'num',min:0,max:45,step:1,v:30,u:'°',show:p=>['cardan','doble','homo'].includes(p.tipo)},
+    {k:'fase',l:'Horquillas del eje intermedio',type:'seg',v:'fase',opts:[['fase','En fase'],['90','Giradas 90°']],show:p=>p.tipo==='doble'},
+    {k:'bf',l:'Desalineación β',type:'num',min:0,max:5,step:0.5,v:3,u:'°',show:p=>p.tipo==='flexible'},
     {k:'e',l:'Desplazamiento entre ejes',type:'num',min:2,max:20,step:1,v:10,u:'mm',show:p=>p.tipo==='oldham'}],
-  calc(p){let be=0,warn='';if(['cardan','homo'].includes(p.tipo))be=p.be;if(p.tipo==='flexible'){be=Math.min(p.be,5);if(p.be>5)warn='Una junta flexible solo admite unos pocos grados de desalineación: se usan 5°.'}return{be:be*PI/180,warn}},
-  state(p,c,th){let psi=th,r=1;if(p.tipo==='cardan'){const e=1e-4;psi=cardanOut(th,c.be).psi;r=(cardanOut(th+e,c.be).psi-cardanOut(th-e,c.be).psi)/(2*e)}
-    const st={a:th,psi,s:r};if(p.tipo==='oldham'){const u=[Math.cos(th),Math.sin(th)],k=-p.e*u[0];st.P=[k*u[0],k*u[1]]}return st},
-  bounds(p,c){return p.tipo==='oldham'?[-110,-90,110,80]:[-200,-150,200,80]},
-  read(p,c,st,v){const d=(st.psi-st.a)*180/PI;return{lbl:p.tipo==='cardan'?'Relación de velocidades ahora':'Relación de velocidades',big:[fmt(st.s,3),'ω₂/ω₁'],
-    facts:[['Ángulo del eje de entrada',fmt(((st.a*180/PI)%360+360)%360,0)+'°'],['Ángulo del eje de salida',fmt(((st.psi*180/PI)%360+360)%360,0)+'°'],['Adelanto o retraso',fmt(d,1)+'°'],...(p.tipo==='cardan'?[['Velocidad de salida',fmt(S.rpm*Math.cos(c.be),1)+' a '+fmt(S.rpm/Math.cos(c.be),1)+' rpm']]:[['Velocidad de salida',fmt(S.rpm,0)+' rpm (constante)']])],warn:c.warn}},
-  shaft(g,len,R,a,ang,fill,from=0){const ca=Math.cos(ang),sa=Math.sin(ang),P=(x,y)=>[x*ca-y*sa,x*sa+y*ca];g.shape([P(from,-R),P(from+len,-R),P(from+len,R),P(from,R)],fill);
+  calc(p){let be=0;if(['cardan','doble','homo'].includes(p.tipo))be=p.be;if(p.tipo==='flexible')be=p.bf;const Lm=160,b=be*PI/180;
+    return{be:b,Lm,J1:p.tipo==='doble'?[-Lm/2*Math.cos(b),Lm/2*Math.sin(b)]:[0,0],J2:[Lm/2*Math.cos(b),-Lm/2*Math.sin(b)]}},
+  state(p,c,th){let psi=th,r=1,ss=null;const st={a:th};
+    if(p.tipo==='cardan'||p.tipo==='doble'){const e=1e-4,ch=UJ.chain(p,c,th),cp=UJ.chain(p,c,th+e),cm=UJ.chain(p,c,th-e);st.ch=ch;
+      if(p.tipo==='cardan'){psi=ch.th2;r=(cp.th2-cm.th2)/(2*e)}else{psi=ch.th3;st.mid=ch.th2;r=(cp.th3-cm.th3)/(2*e);ss=[r,(cp.th2-cm.th2)/(2*e)]}}
+    st.psi=psi;st.s=r;if(ss)st.ss=ss;if(p.tipo==='oldham'){const u=[Math.cos(th),Math.sin(th)],k=-p.e*u[0];st.P=[k*u[0],k*u[1]]}return st},
+  bounds(p,c){return p.tipo==='oldham'?[-215,-95,175,95]:p.tipo==='doble'?[-235,-150,235,105]:[-200,-150,200,80]},
+  read(p,c,st,v){const dg=x=>fmt(((x*180/PI)%360+360)%360,0)+'°',d=(st.psi-st.a)*180/PI,cb=Math.cos(c.be),f=[['Ángulo del eje de entrada',dg(st.a)]];
+    if(p.tipo==='doble')f.push(['Ángulo del eje intermedio',dg(st.mid)]);f.push(['Ángulo del eje de salida',dg(st.psi)],['Adelanto o retraso de la salida',fmt(d,1)+'°']);
+    if(p.tipo==='cardan')f.push(['Velocidad de salida',fmt(S.rpm*cb,1)+' a '+fmt(S.rpm/cb,1)+' rpm']);
+    else if(p.tipo==='doble')f.push(['Velocidad del eje intermedio',fmt(S.rpm*cb,1)+' a '+fmt(S.rpm/cb,1)+' rpm'],['Velocidad de salida',p.fase==='fase'||c.be===0?fmt(S.rpm,0)+' rpm (constante)':fmt(S.rpm*cb*cb,1)+' a '+fmt(S.rpm/cb/cb,1)+' rpm']);
+    else f.push(['Velocidad de salida',fmt(S.rpm,0)+' rpm (constante)']);
+    return{lbl:p.tipo==='cardan'||p.tipo==='doble'?'Relación de velocidades ahora':'Relación de velocidades',big:[fmt(st.s,3),p.tipo==='doble'?'ω₃/ω₁':'ω₂/ω₁'],facts:f}},
+  shaft(g,len,R,a,ang,fill,from=0,x0=0,y0=0){const ca=Math.cos(ang),sa=Math.sin(ang),P=(x,y)=>[x0+x*ca-y*sa,y0+x*sa+y*ca];g.shape([P(from,-R),P(from+len,-R),P(from+len,R),P(from,R)],fill);
     for(let k=0;k<4;k++){const b=a+k*TAU/4;if(Math.cos(b)<0){const y=R*Math.sin(b);g.line([P(from,y),P(from+len,y)],C.ink,k?0.6:2)}}},
+  box3(items,c,ax,h,col){const P=[];for(const s1 of[-1,1])for(const s2 of[-1,1])for(const s3 of[-1,1]){const v=[0,1,2].map(i=>c[i]+s1*h[0]*ax[0][i]+s2*h[1]*ax[1][i]+s3*h[2]*ax[2][i]);P.push(v)}
+    items.push({z:c[2],pts:hull2(P.map(v=>[v[0],v[1]])),col})},
+  joint(g,J,tIn,tOut,a,b,colIn,colOut,colX){const ry=24,it=[],j=[J[0],J[1],0],add=(v,w,k)=>v.map((x,i)=>x+w[i]*k),uI=UJ.u(tIn),uO=UJ.u(tOut),nI=cross3(uI,a),nO=cross3(uO,b),ab=cross3(a,b);
+    this.box3(it,add(j,uI,-30),[uI,a,nI],[4,ry+4,9],colIn);for(const s of[-1,1])this.box3(it,add(add(j,a,s*ry),uI,-9),[uI,a,nI],[17,4,9],colIn);
+    this.box3(it,add(j,uO,30),[uO,b,nO],[4,ry+4,9],colOut);for(const s of[-1,1])this.box3(it,add(add(j,b,s*ry),uO,9),[uO,b,nO],[17,4,9],colOut);
+    this.box3(it,j,[a,b,ab],[ry+2,4.5,4.5],colX);this.box3(it,j,[b,a,ab],[ry+2,4.5,4.5],colX);this.box3(it,j,[a,b,ab],[7,7,7],colX);
+    it.sort((p,q)=>p.z-q.z);for(const q of it){g.shape(q.pts,q.col,[],C.ink,1);if(q.z<-3)g.shape(q.pts,C.paper,[],null,1,0.38)}},
+  dial(g,x,a,col,lb){g.circ(x,-110,30,C.paper,C.mute);for(let k=0;k<12;k++){const q=rot(1,0,k*PI/6);g.line([[x+q[0]*26,-110+q[1]*26],[x+q[0]*30,-110+q[1]*30]],C.mute,1)}g.arrow(x,-110,x+26*Math.cos(a),-110+26*Math.sin(a),col);g.text(x,-150,lb+' '+fmt(((a*180/PI)%360+360)%360,0)+'°',{c:col})},
+  angMark(g,x,y,be,r,lx){g.line([[x+30,y],[x+r+25,y]],C.mute,1,[4,4]);const o=[];for(let i=0;i<=24;i++){const t=-be*i/24;o.push([x+r*Math.cos(t),y+r*Math.sin(t)])}g.line(o,C.mute,1.2);g.text(x+r+30,y+10,'β = '+fmt(be*180/PI,1)+'°',{al:'left',b:700})},
   draw(g,p,c,st){if(p.tipo==='oldham')return this.drawO(g,p,c,st);const be=c.be,A=-be;
+    if(p.tipo==='doble'){const{J1,J2,Lm}=c,ch=st.ch;g.fixed(-230,J1[1]-14,-215,J1[1]+14);g.fixed(215,J2[1]-14,230,J2[1]+14);
+      this.shaft(g,J1[0]-34+225,10,st.a,0,C.motor,0,-225,J1[1]);this.shaft(g,Lm-68,10,st.mid,A,C.brass,34,J1[0],J1[1]);this.shaft(g,225-J2[0]-34,10,st.psi,0,C.out,34,J2[0],J2[1]);
+      this.joint(g,J1,0,A,ch.j1.a,ch.j1.b,C.motor,C.brass,C.steel);this.joint(g,J2,A,0,ch.j2.a,ch.j2.b,C.brass,C.out,C.steel);
+      this.angMark(g,J1[0],J1[1],be,60);this.dial(g,-150,st.a,C.motor,'Entrada');this.dial(g,0,st.mid,'#9a7a1f','Intermedio');this.dial(g,150,st.psi,C.out,'Salida');
+      g.text(J1[0],J1[1]+48,'Cardán 1',{b:700});g.text(J2[0],J2[1]+48,'Cardán 2',{b:700});return}
     g.fixed(-195,-14,-180,14);g.fixed(-130,-22,-118,-14);
-    this.shaft(g,170,10,st.a,0,C.motor,-190);this.shaft(g,p.tipo==='rigida'?188:170,10,st.psi,A,C.out,p.tipo==='rigida'?2:20);const P=(x,y)=>rot(x,y,A);
-    if(p.tipo==='rigida'){this.shaft(g,12,40,st.a,0,C.steel,-22);this.shaft(g,12,40,st.a,0,C.steel,-10);for(const y of[30,-30])g.rect(-24,y-3,4,y+3,C.steel2)}
-    else if(p.tipo==='cardan'){const ry=24;g.rect(-34,-ry-4,-26,ry+4,C.steel);for(const s of[-1,1]){const y=s*ry*Math.cos(st.a);g.rect(-26,y-4,6,y+4,C.steel)}
-      g.shape([P(26,-ry-4),P(34,-ry-4),P(34,ry+4),P(26,ry+4)],C.steel);for(const s of[-1,1]){const y=s*ry*Math.sin(st.psi);g.shape([P(-6,y-4),P(26,y-4),P(26,y+4),P(-6,y+4)],C.steel)}g.circ(0,0,8,C.brass)}
-    else if(p.tipo==='homo'){g.circ(0,0,32,C.steel);g.circ(0,0,20,C.brass);for(let k=0;k<6;k++){const b=st.a+k*TAU/6;if(Math.cos(b)<0){const q=rot(0,26*Math.sin(b),-be/2);g.circ(q[0],q[1],6,C.steel2)}}g.circ(0,0,32,null)}
-    else{this.shaft(g,10,36,st.a,0,C.steel,-24);this.shaft(g,10,36,st.psi,A,C.steel,14);g.shape([[-14,-30],P(14,-30),P(14,30),[-14,30]],'#3c4046')}
-    const dial=(x,a,col,lb)=>{g.circ(x,-110,30,C.paper,C.mute);for(let k=0;k<12;k++){const q=rot(1,0,k*PI/6);g.line([[x+q[0]*26,-110+q[1]*26],[x+q[0]*30,-110+q[1]*30]],C.mute,1)}g.arrow(x,-110,x+26*Math.cos(a),-110+26*Math.sin(a),col);g.text(x,-150,lb+' '+fmt(((a*180/PI)%360+360)%360,0)+'°',{c:col})};
-    dial(-80,st.a,C.motor,'Entrada');dial(80,st.psi,C.out,'Salida');if(be>0){g.line([[30,0],[90,0]],C.mute,1,[4,4]);g.text(100,-Math.tan(be/2)*60-8,'β = '+fmt(be*180/PI,0)+'°',{al:'left'})}},
-  drawO(g,p,c,st){const e=p.e,a=st.a,R=50;
-    g.circ(-e,0,R,C.outF,C.out,1.5);const sl=(cx,cy,ang,w,L,col)=>{const u=[Math.cos(ang),Math.sin(ang)],n=[-u[1],u[0]];g.shape([[cx-u[0]*L-n[0]*w,cy-u[1]*L-n[1]*w],[cx+u[0]*L-n[0]*w,cy+u[1]*L-n[1]*w],[cx+u[0]*L+n[0]*w,cy+u[1]*L+n[1]*w],[cx-u[0]*L+n[0]*w,cy-u[1]*L+n[1]*w]],col)};
-    sl(-e,0,a+PI/2,7,R,C.out);g.circ(0,0,R+0.01,null,C.motor,2);
-    g.circ(st.P[0],st.P[1],R-6,C.brass);sl(st.P[0],st.P[1],a,6,R-6,C.steel);sl(st.P[0],st.P[1],a+PI/2,6,R-6,C.steel2);
-    g.circ(0,0,R,null,C.motor,2,[6,4]);g.circ(-e/2,0,e/2,null,C.ink,1,[3,3]);g.circ(0,0,3,C.motor,null);g.circ(-e,0,3,C.out,null);g.circ(st.P[0],st.P[1],2.5,C.ink,null);
-    g.text(0,R+16,'Vista de frente: rojo entrada (delante), azul salida (detrás), latón disco intermedio',{});g.text(0,-R-16,'El centro del disco recorre el círculo de trazos dos veces por vuelta',{})},
+    if(p.tipo==='cardan'){this.shaft(g,156,10,st.a,0,C.motor,-190);this.shaft(g,156,10,st.psi,A,C.out,34);const ch=st.ch;this.joint(g,[0,0],0,A,ch.j1.a,ch.j1.b,C.motor,C.out,C.brass);
+      g.text(-30,44,'Horquilla de entrada',{al:'right',c:C.motor,b:600});g.text(56,40,'Horquilla de salida',{al:'left',c:C.out,b:600});g.text(0,46,'Cruceta',{b:600})}
+    else if(p.tipo==='homo')this.drawH(g,p,c,st);
+    else{this.shaft(g,170,10,st.a,0,C.motor,-190);this.shaft(g,p.tipo==='rigida'?188:170,10,st.psi,A,C.out,p.tipo==='rigida'?2:20);const P=(x,y)=>rot(x,y,A);
+      if(p.tipo==='rigida'){this.shaft(g,12,40,st.a,0,C.steel,-22);this.shaft(g,12,40,st.a,0,C.steel,-10);for(const y of[30,-30])g.rect(-24,y-3,4,y+3,C.steel2)}
+      else{this.shaft(g,10,36,st.a,0,C.steel,-24);this.shaft(g,10,36,st.psi,A,C.steel,14);g.shape([[-14,-30],P(14,-30),P(14,30),[-14,30]],'#3c4046');g.text(0,46,'Goma',{b:600})}}
+    this.dial(g,-80,st.a,C.motor,'Entrada');this.dial(g,80,st.psi,C.out,'Salida');if(be>0)this.angMark(g,0,0,be,140)},
+  drawH(g,p,c,st){const be=c.be,A=-be,h=-be/2,ub=[Math.sin(-h),Math.cos(-h)],rb=24;
+    this.shaft(g,160,10,st.a,0,C.motor,-190);this.shaft(g,150,10,st.psi,A,C.out,22);
+    const sec=[];for(let i=0;i<=40;i++){const t=0.75+(TAU-1.5)*i/40;sec.push([38*Math.cos(t),38*Math.sin(t)])}for(let i=40;i>=0;i--){const t=0.75+(TAU-1.5)*i/40;sec.push([30*Math.cos(t),30*Math.sin(t)])}
+    g.rect(-46,-14,-34,14,C.motor);g.shape(sec,C.motor,[],C.ink,1.2,0.9);
+    const balls=[];for(let k=0;k<6;k++){const b=st.a+k*TAU/6,z=rb*Math.sin(b);balls.push({x:rb*Math.cos(b)*ub[0],y:rb*Math.cos(b)*ub[1],z})}
+    g.line([[-54*ub[0],-54*ub[1]],[54*ub[0],54*ub[1]]],C.mute,1.2,[5,4]);
+    g.circ(0,0,19,C.out,C.ink,1.2);for(const q of balls.filter(q=>q.z<0))g.circ(q.x,q.y,6.5,C.steel,C.ink,1.2);
+    for(const q of balls.filter(q=>q.z>=0))g.circ(q.x,q.y,6.5,null,C.ink,1,[3,2]);
+    g.text(-40,54,'Campana (entrada)',{al:'right',c:C.motor,b:600});g.text(30,-54,'Nuez (salida)',{al:'left',c:C.out,b:600});
+    g.text(58*ub[0]+4,58*ub[1]+4,'Bolas en el plano bisector (β/2)',{al:'left',sz:12});g.text(0,-66,'Corte: las bolas de la mitad cortada, a trazos',{sz:12,c:C.mute})},
+  drawO(g,p,c,st){const e=p.e,a=st.a,R=50,y0=0,P=st.P,dk='#3c4046';
+    const ext=(L,w,ang)=>L*Math.abs(Math.cos(ang))+w*Math.abs(Math.sin(ang));
+    g.fixed(-212,-14,-200,14);g.fixed(-12,-e-14,0,-e+14);
+    this.shaft(g,58,8,a,0,C.motor,-200);g.rect(-142,-R,-124,R,C.motor);const h1=ext(R,7,a);g.rect(-127,-h1,-124,h1,dk,null);
+    g.rect(-120,P[0]-R+6,-96,P[0]+R-6,C.brass);const t1=ext(R-6,6,a),t2=ext(R-6,6,a+PI/2);g.rect(-127,P[0]-t1,-120,P[0]+t1,C.brass);g.rect(-96,P[0]-t2,-89,P[0]+t2,C.brass);
+    g.rect(-92,-e-R,-74,-e+R,C.out);const h2=ext(R,7,a+PI/2);g.rect(-92,-e-h2,-89,-e+h2,dk,null);g.rect(-96,P[0]-t2,-89,P[0]+t2,C.brass);
+    this.shaft(g,62,8,a,0,C.out,-74,0,-e);
+    g.text(-133,R+12,'Plato de entrada',{c:C.motor,b:600,al:'right'});g.text(-108,R+12,'Disco',{b:600});g.text(-83,-e-R-12,'Plato de salida',{c:C.out,b:600});g.text(-110,-R-34,'Vista lateral',{b:700});
+    const fx=95,fv=(hh,vv)=>[fx+hh,vv],sl=(cx,cy,u,w,L,col,al=1,st2=C.ink)=>{const n=[-u[1],u[0]];g.shape([[cx-u[0]*L-n[0]*w,cy-u[1]*L-n[1]*w],[cx+u[0]*L-n[0]*w,cy+u[1]*L-n[1]*w],[cx+u[0]*L+n[0]*w,cy+u[1]*L+n[1]*w],[cx-u[0]*L+n[0]*w,cy-u[1]*L+n[1]*w]],col,[],st2,1.2,al)};
+    const uI=[Math.sin(a),Math.cos(a)],uO=[Math.cos(a),-Math.sin(a)];
+    g.circ(fx,-e,R,C.out,C.ink,1.2);sl(fx,-e,uO,7,R,dk);
+    const[mx,my]=fv(P[1],P[0]);g.circ(mx,my,R-6,C.brass,C.ink,1.2);sl(mx,my,uO,6,R-6,C.out,1);sl(mx,my,uI,6,R-6,C.motor,1);
+    g.circ(fx,0,R,null,C.motor,2,[6,4]);sl(fx,0,uI,7,R,null,1,C.motor);
+    g.circ(fx,-e/2,e/2,null,C.ink,1,[3,3]);g.circ(fx,0,3,C.motor,null);g.circ(fx,-e,3,C.out,null);g.circ(mx,my,2.5,C.ink,null);
+    g.text(fx,-R-34,'Vista de frente',{b:700});g.text(fx,R+12,'Lengüeta roja: en la ranura del plato de entrada',{sz:12,c:C.motor});g.text(fx,-e-R-12,'Lengüeta azul: en la ranura del plato de salida',{sz:12,c:C.out})},
   b3(H,p,c){H.ground(-70);const L=140;
     if(p.tipo==='oldham'){const e=p.e,R=50,gi=H.group(),go=H.group(null,0,-e),gm=H.group();
       H.cylX(8,-L-40,-40,0,0,'motor',gi);H.cylX(R,-40,-22,0,0,'motor',gi);H.box(-24,-R,-21,R,-7,7,'dark',gi);
@@ -827,6 +877,14 @@ def({id:'juntas',name:'Juntas de transmisión',sub:'Giro → giro entre ejes no 
       H.cylX(R-6,-12,12,0,0,'brass',gm);H.box(-21,-R+6,-12,R-6,-6,6,'steel',gm);H.box(12,-6,21,6,-R+6,R-6,'steel2',gm);
       H.box(-L-30,-70,-L-10,-8,-14,14,'frame');H.box(L+10,-70,L+30,-8-e,-14,14,'frame');
       return{upd:st=>{gi.rotation.x=st.a;go.rotation.x=st.a;gm.rotation.x=st.a;gm.position.set(0,st.P[0],st.P[1])}}}
+    const yk=(par,pinY,side)=>{const ry=24,s0=side;if(pinY){H.box(s0*34,-ry-4,s0*26,ry+4,-9,9,'steel',par);for(const s of[-1,1])H.box(s0*26,s*ry-4,-s0*8,s*ry+4,-9,9,'steel',par)}
+      else{H.box(s0*34,-9,s0*26,9,-ry-4,ry+4,'steel',par);for(const s of[-1,1])H.box(s0*26,-9,-s0*8,9,s*ry-4,s*ry+4,'steel',par)}},
+      xg=()=>{const ry=24,g=H.group();H.cylY(5,-ry-2,ry+2,0,0,'brass',g);H.cylZ(5,-ry-2,ry+2,0,0,'brass',g);H.box(-8,-8,8,8,-8,8,'brass',g);g.matrixAutoUpdate=false;return g},
+      setX=(g,j,pos)=>{const x=cross3(j.a,j.b);g.matrix.makeBasis(new H.T.Vector3(...x),new H.T.Vector3(...j.a),new H.T.Vector3(...j.b));g.matrix.setPosition(pos[0],pos[1],0)};
+    if(p.tipo==='doble'){const be=c.be,{J1,J2,Lm}=c,s1=H.group(null,J1[0],J1[1]),t2=H.group(null,J1[0],J1[1]);t2.rotation.z=-be;const s2=H.group(t2),s3=H.group(null,J2[0],J2[1]);
+      H.cylX(9,-225-J1[0],-34,0,0,'motor',s1);yk(s1,true,-1);H.cylX(9,34,Lm-34,0,0,'brass',s2);yk(s2,false,1);const s2b=H.group(s2,Lm,0,0);yk(s2b,p.fase!=='fase',-1);
+      H.cylX(9,34,225-J2[0],0,0,'out',s3);yk(s3,true,1);const x1=xg(),x2=xg();H.box(-225,-70,-205,J1[1]-9,-14,14,'frame');H.box(205,-70,225,J2[1]-9,-14,14,'frame');
+      return{upd:st=>{s1.rotation.x=st.a;s2.rotation.x=st.mid;s3.rotation.x=st.psi;setX(x1,st.ch.j1,J1);setX(x2,st.ch.j2,J2)}}}
     const be=c.be,gi=H.group(),tilt=H.group();tilt.rotation.z=-be;const go=H.group(tilt);
     H.cylX(9,-L-40,-30,0,0,'motor',gi);H.cylX(9,30,L+40,0,0,'out',go);H.box(-L-30,-70,-L-10,-9,-14,14,'frame');
     let cr=null,balls=null;
@@ -838,7 +896,7 @@ def({id:'juntas',name:'Juntas de transmisión',sub:'Giro → giro entre ejes no 
       H.cylX(9,-32,-30,0,0,'motor',gi);H.add(new H.T.SphereGeometry(19,32,20),'brass',go);H.cylX(9,10,30,0,0,'out',go);
       balls=H.group();balls.rotation.z=-be/2;const bi=H.group(balls);for(let k=0;k<6;k++){const a=k*TAU/6;const m=H.add(new H.T.SphereGeometry(6,20,14),'steel2',bi);m.position.set(0,26*Math.cos(a),26*Math.sin(a))}balls.userData.inner=bi}
     else{H.cylX(36,-24,-14,0,0,'steel',gi);H.cylX(36,14,24,0,0,'steel',go);H.cylX(9,-30,-24,0,0,'motor',gi);H.cylX(9,24,30,0,0,'out',go);const t=new H.T.Mesh(new H.T.TorusGeometry(24,11,16,48),H.mat('dark'));t.rotation.y=PI/2;t.castShadow=true;gi.add(t)}
-    return{upd:st=>{gi.rotation.x=st.a;go.rotation.x=st.psi;if(cr){const{a,b}=cardanOut(st.a,be),x=cross3(a,b);cr.matrixAutoUpdate=false;cr.matrix.makeBasis(new H.T.Vector3(...x),new H.T.Vector3(...a),new H.T.Vector3(...b))}
+    return{upd:st=>{gi.rotation.x=st.a;go.rotation.x=st.psi;if(cr){const{a,b}=st.ch.j1,x=cross3(a,b);cr.matrixAutoUpdate=false;cr.matrix.makeBasis(new H.T.Vector3(...x),new H.T.Vector3(...a),new H.T.Vector3(...b))}
       if(balls)balls.userData.inner.rotation.x=st.a}}}
 });
 
@@ -923,7 +981,7 @@ function drawGraph(s){if(M.table)return;if(M.hist)return drawHist();if(!GR)GR=gr
   const ns=GR.ys[0].length;for(let j=ns-1;j>=0;j--){gctx.beginPath();GR.ys.forEach((r,i)=>{i?gctx.lineTo(X(i),Y(r[j])):gctx.moveTo(X(i),Y(r[j]))});gctx.strokeStyle=j?C.steel2:C.out;gctx.lineWidth=j?1.2:2.2;gctx.stroke()}
   const u=frac(S.th*S.dir/GR.per),cx=L+(w-L-R)*u;gctx.strokeStyle=C.motor;gctx.lineWidth=1.5;gctx.beginPath();gctx.moveTo(cx,T);gctx.lineTo(cx,h-B);gctx.stroke();
   const yv=(s.ss||[s.s])[0];gctx.fillStyle=C.out;gctx.beginPath();gctx.arc(cx,Y(yv),4.5,0,TAU);gctx.fill();
-  $('graphCap').textContent=(typeof M.gy==='function'?M.gy(P):M.gy)+' frente al '+(GR.per>TAU+1e-6?'número de vueltas del motor (v).':'ángulo girado por el motor.')+(GR.ys[0].length>1?' Azul: cilindro 1; gris: los demás.':'')}
+  $('graphCap').textContent=(typeof M.gy==='function'?M.gy(P):M.gy)+' frente al '+(GR.per>TAU+1e-6?'número de vueltas del motor (v).':'ángulo girado por el motor.')+(M.gleg?M.gleg(P):GR.ys[0].length>1?' Azul: cilindro 1; gris: los demás.':'')}
 
 // ---------- lectura ----------
 let lastRead=0;
@@ -991,7 +1049,7 @@ function init3D(T,OrbitControls,RoomEnvironment){
   };
   const V={on:false,key:'',obj:null,
     resize(){const r=$('stage').getBoundingClientRect();rd.setSize(r.width,r.height,false);cam.aspect=r.width/Math.max(1,r.height);cam.updateProjectionMatrix()},
-    build(){scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()});root=new T.Group();scene.add(root);V.obj=M.b3(H,P,CC);if(V.fitM!==S.m){V.fitM=S.m;V.fit()}},
+    build(){scene.remove(root);root.traverse(o=>{if(o.geometry)o.geometry.dispose()});root=new T.Group();scene.add(root);V.obj=M.b3(H,P,CC);{const fk=S.m+(M.fitk?M.fitk(P):'');if(V.fitM!==fk){V.fitM=fk;V.fit()}}},
     fit(){const b=new T.Box3();root.children.forEach(o=>{if(!o.userData.nofit)b.expandByObject(o)});const c=b.getCenter(new T.Vector3()),sz=b.getSize(new T.Vector3()),R=Math.max(sz.x,sz.y,sz.z)*0.6+20;
       const dist=R/Math.sin(cam.fov*PI/360)*1.05;cam.position.set(c.x+dist*0.45,c.y+dist*0.35,c.z+dist*0.82);cam.near=dist/50;cam.far=dist*20;cam.updateProjectionMatrix();ctl.target.copy(c);ctl.update();
       sun.position.set(c.x+R*1.2,c.y+R*2.5,c.z+R*1.8);sun.target.position.copy(c);const sc=sun.shadow.camera;sc.left=sc.bottom=-R*1.6;sc.right=sc.top=R*1.6;sc.near=1;sc.far=R*8;sc.updateProjectionMatrix()},
