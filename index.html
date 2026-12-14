@@ -477,7 +477,7 @@ def({id:'malta',name:'Cruz de Malta',sub:'Giro continuo → giro intermitente',
   draw(g,p,c,st){const Cc=p.C,M=Math.max(c.Ro,c.a)+22;g.fixed(-30,-M-12,Cc+30,-M);g.rect(-7,-M,7,0,C.steel2);g.rect(Cc-7,-M,Cc+7,0,C.steel2);
     g.shape(rotPts(c.wh,st.W+PI,Cc,0),st.on?C.out:C.outF,[[Cc,0,6]],C.ink,1.1);g.circ(Cc,0,6,C.steel);
     g.shape(rotPts(c.lk,st.a),C.steel,[[0,0,6]]);g.shape(linkPts(0,0,c.a*Math.cos(st.a),c.a*Math.sin(st.a),10,c.rp+4),C.brass,[[0,0,6]]);g.circ(c.a*Math.cos(st.a),c.a*Math.sin(st.a),c.rp,C.motor);g.circ(0,0,6,C.steel);
-    g.rarrow(0,0,c.a+c.rp+12,S.dir,C.motor,0.6*PI);g.rarrow(Cc,0,c.Ro+12,-S.dir,C.out,0.3*PI);
+    
     g.text(0,-c.a-c.rp-24,'Rueda motriz',{c:C.ink});g.text(Cc,-c.Ro-26,'Cruz',{c:C.out})},
   b3(H,p,c){const Cc=p.C,M=Math.max(c.Ro,c.a)+22;H.board(this.bounds(p,c),-30);H.box(-30,-M-12,Cc+30,-M,-30,16,'frame');
     const w=H.group();w.position.x=Cc;H.ext(c.wh,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,10,0,0,'steel',w);
@@ -497,12 +497,23 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
     const da=(dy,dz)=>Math.atan2(dy,-dz);const sel=gs.find(q=>q.n===p.g);
     const ratio=!sel?0:(sel.rev?1:-1)*sel.zi/sel.zo;const xl=gs[gs.length-1].x;
     const sx=p.g==='N'?gs[0].x+18:sel.x+13;
-    return{m,A,gs,zid,ri,yi,zi,d1:da(yi-A,zi),d2:da(A-yi,-zi)+0,dIo:da(yi,zi),sel,ratio,xl,sx}},
+    const nm=+p.nm,cl=[{up:'R'},{up:'1',dn:'2'},{up:'3',dn:nm>3?'4':null}];if(nm>4)cl.push({up:'5'});cl.forEach((q,i)=>q.x=(i-(cl.length-1)/2)*34);
+    return{m,A,gs,zid,ri,yi,zi,d1:da(yi-A,zi),d2:da(A-yi,-zi)+0,dIo:da(yi,zi),sel,ratio,xl,sx,cols:cl,L:30,gx:xl/2+10,gy:A+128}},
   state(p,c,th){const rin=-PI/2+th,out=c.gs.map(q=>{if(!q.rev)return{ri:rin,ro:meshPhase(rin,q.zi,q.zo,-PI/2)};
       const rid=meshPhase(rin,12,c.zid,c.d1),ro=meshPhase(rid,c.zid,30,Math.atan2(-c.yi,c.zi)*0+Math.atan2(0-c.yi,-(0-c.zi)));return{ri:rin,ro,rid}});
     return{a:th,g:out,s:0}},
-  tick(p,c,dth){S.outAng+=dth*c.ratio;S.sleeve+=(c.sx-S.sleeve)*0.15},
-  bounds(p,c){return[-70,-60,c.xl+90,c.A+60]},
+  tick(p,c,dth){S.outAng+=dth*c.ratio;S.sleeve+=(c.sx-S.sleeve)*0.15;
+    const k=S.knob||(S.knob={x:c.cols[1].x,y:0}),xs=c.cols.map(q=>q.x);k.x=clamp(k.x,xs[0],xs[xs.length-1]);if(S.gdrag)return;
+    const col=c.cols.find(q=>q.up===p.g||q.dn===p.g),t=col?{x:col.x,y:col.up===p.g?c.L:-c.L}:{x:k.x,y:0},st=2.2,mv=(v,w)=>v+clamp(w-v,-st,st);
+    if(Math.abs(k.x-t.x)>0.01){if(Math.abs(k.y)>0.01)k.y=mv(k.y,0);else k.x=mv(k.x,t.x)}else k.y=mv(k.y,t.y)},
+  bounds(p,c){return[-70,-60,c.xl+90,c.gy+c.L+48]},
+  kw(c){const k=S.knob||{x:c.cols[1].x,y:0};return[c.gx+k.x,c.gy+k.y]},
+  grab(p,c,x,y){const[a,b]=this.kw(c);return Math.hypot(x-a,y-b)<16},
+  dragTo(p,c,x,y){S.gdrag=true;const k=S.knob,t={x:x-c.gx,y:y-c.gy},L=c.L,cols=c.cols,near=()=>cols.reduce((u,q)=>Math.abs(q.x-k.x)<Math.abs(u.x-k.x)?q:u);
+    let onN=Math.abs(k.y)<0.01;if(!onN){const col=near();k.y=k.y>0?clamp(t.y,0,col.up?L:0):clamp(t.y,col.dn?-L:0,0);onN=Math.abs(k.y)<0.01}
+    if(onN){k.y=0;k.x=clamp(t.x,cols[0].x,cols[cols.length-1].x);if(Math.abs(t.y)>4){const col=cols.find(q=>Math.abs(q.x-k.x)<10&&(t.y>0?q.up:q.dn));if(col){k.x=col.x;k.y=clamp(t.y,col.dn?-L:0,col.up?L:0)}}}
+    const col=near(),g=Math.abs(k.y)>L*0.6?(k.y>0?col.up:col.dn):'N';if(g!==p.g)setParam('g',g)},
+  drop(p,c){S.gdrag=false},
   read(p,c,st){const s=c.sel,no=S.rpm*c.ratio;return{lbl:'Velocidad de salida',big:[s?fmt(Math.abs(no),1):'0','rpm'],
     facts:[['Marcha',!s?'Punto muerto':s.rev?'Marcha atrás':s.n+'ª'],['Engranajes',!s?'—':s.rev?'12 → 14 (loca) → 30':s.zi+' → '+s.zo],['Relación i',s?fmt(1/Math.abs(c.ratio),2):'—'],['Par de salida',s?'× '+fmt(1/Math.abs(c.ratio),2):'0'],['Sentido respecto al motor',!s?'—':c.ratio>0?'igual':'contrario']]}},
   table(p,c){return'<table class="mt"><thead><tr><th>Marcha</th><th>Z motor → Z salida</th><th>i</th><th>rpm salida</th></tr></thead><tbody>'+
@@ -519,7 +530,12 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
       this.sideGear(g,q.x,A,q.zi,m,s.ri,C.steel);this.sideGear(g,q.x,0,q.zo,m,s.ro,on?C.out:C.brass);
       g.text(q.x,-m*q.zo/2-m-12,q.rev?'R':q.n+'ª',{c:on?C.out:C.ink,b:700,sz:15})});
     const sx=S.sleeve;g.rect(sx-6,-17,sx+6,17,c.sel?C.out:C.steel2);for(let k=0;k<6;k++){const a=S.outAng+k*TAU/6;if(Math.cos(a)<0)g.line([[sx-6,15*Math.sin(a)],[sx+6,15*Math.sin(a)]],C.ink,0.6)}
-    g.line([[sx,17],[sx,26]],C.mute,2);g.text(sx,32,'Selector',{dy:-8});g.rarrow(-62,A,26,S.dir,C.motor,-0.4*PI)},
+    g.line([[sx,17],[sx,26]],C.mute,2);g.text(sx,32,'Selector',{dy:-8});
+    const{gx,gy,L,cols}=c,x0=cols[0].x,x1=cols[cols.length-1].x,hw=4.5,dk='#3c4046';g.rect(gx+x0-24,gy-L-28,gx+x1+24,gy+L+28,C.frame,C.ink,1.2);
+    g.rect(gx+x0-hw,gy-hw,gx+x1+hw,gy+hw,dk,null);for(const q of cols){if(q.up)g.rect(gx+q.x-hw,gy-hw,gx+q.x+hw,gy+L+hw,dk,null);if(q.dn)g.rect(gx+q.x-hw,gy-L-hw,gx+q.x+hw,gy+hw,dk,null);
+      for(const[n,sg]of[[q.up,1],[q.dn,-1]])if(n)g.text(gx+q.x,gy+sg*(L+19),n==='R'?'R':n,{c:p.g===n?C.out:C.ink,b:700,sz:14,dy:sg>0?0:4})}
+    const[kx,ky]=this.kw(c);g.circ(kx,ky,12,C.steel2,C.ink,1);g.circ(kx,ky,8.5,C.ink,null);g.circ(kx-2.5,ky+2.5,2.5,'#7a7f87',null);
+    g.text(gx,gy+L+40,'Palanca de cambios: arrástrala',{b:700,c:C.motor});g.text(gx+x1+30,gy,p.g==='N'?'Punto muerto':p.g==='R'?'Marcha atrás':p.g+'ª marcha',{al:'left',c:C.out,b:700})},
   b3(H,p,c){const{A,gs,xl,m}=c;H.ground(-62);H.glassBox(-20,-56,xl+40,A+56,-62,62);
     H.box(-20,-62,xl+40,-56,-62,62,'frame');
     const sIn=H.group();sIn.position.y=A;H.cylX(6,-60,xl+22,0,0,'steel',sIn);H.box(-60,5,xl+22,7.5,-1.5,1.5,'dark',sIn);H.cylX(18,-76,-60,0,0,'motor',sIn);
@@ -527,7 +543,10 @@ def({id:'caja',name:'Caja de cambios',sub:'Giro → giro con otra velocidad y se
     const sl=H.group();H.cylX(17,-6,6,0,0,c.sel?'out':'steel2',sl);
     const gi=[],go=[];let gid=null;const mk=(z,x,y,zz,col)=>{const o=H.group();o.position.set(x,y,zz);const inn=H.group(o);inn.rotation.y=PI/2;H.ext(gearPts(z,m),14,[[0,0,6]],0,col,inn);return o};
     gs.forEach(q=>{gi.push(mk(q.zi,q.x,A,0,'steel'));go.push(mk(q.zo,q.x,0,0,c.sel===q?'out':'brass'));if(q.rev){gid=mk(c.zid,q.x,c.yi,c.zi,'steel2');H.cylX(4,q.x-14,q.x+14,c.yi,c.zi,'steel')}});
-    return{upd:st=>{sIn.rotation.x=st.a;sOut.rotation.x=S.outAng;sl.position.x=S.sleeve;sl.rotation.x=S.outAng;
+    const px=c.gx,py=A+56,s3=0.8,{L,cols}=c,X0=cols[0].x*s3,X1=cols[cols.length-1].x*s3;H.box(px+X0-22,py,px+X1+22,py+4,-(L+16)*s3,(L+16)*s3,'frame');
+    H.box(px+X0-3,py+4,px+X1+3,py+5,-3,3,'dark');for(const q of cols){if(q.up)H.box(px+q.x*s3-3,py+4,px+q.x*s3+3,py+5,-L*s3-3,0,'dark');if(q.dn)H.box(px+q.x*s3-3,py+4,px+q.x*s3+3,py+5,0,L*s3+3,'dark')}
+    const lev=H.group(null,px,py+4,0);H.cylY(3,0,70,0,0,'steel',lev);const kn=H.add(new H.T.SphereGeometry(10,24,16),'dark',lev);kn.position.y=72;H.add(new H.T.SphereGeometry(7,20,14),'steel2',lev);
+    return{upd:st=>{const k=S.knob||{x:0,y:0};lev.rotation.set(Math.atan2(-k.y*s3,70),0,-Math.atan2(k.x*s3,70));sIn.rotation.x=st.a;sOut.rotation.x=S.outAng;sl.position.x=S.sleeve;sl.rotation.x=S.outAng;
       st.g.forEach((s,i)=>{gi[i].rotation.x=s.ri;go[i].rotation.x=s.ro;if(s.rid!==undefined&&gid)gid.rotation.x=s.rid})}}}
 });
 
@@ -596,86 +615,150 @@ def({id:'trinquete',name:'Trinquete',sub:'Vaivén → giro en un solo sentido',
     {k:'R',l:'Radio de la rueda',type:'num',min:40,max:80,step:2,v:60,u:'mm'}],
   calc(p){const pa=TAU/p.Z,A=p.A*PI/360,n=Math.floor(2*A/pa+1e-9),d=2*A-n*pa,h=Math.min(p.R*0.22,pa*p.R*0.7),Rr=p.R-h;
     const r=al=>Rr+h*(1-frac(al/pa)),pts=[];for(let k=0;k<p.Z;k++){const a0=k*pa;pts.push([Rr*Math.cos(a0),Rr*Math.sin(a0)]);for(let j=0;j<=10;j++){const al=a0+pa*j/10*0.999,rr=r(al+1e-6);pts.push([rr*Math.cos(al),rr*Math.sin(al)])}}
-    const phi0=((A+PI/2)%pa+pa)%pa,hb=phi0+Math.round((0.62*PI-phi0)/pa)*pa-0.03*pa;return{pa,A,n,d,h,Rr,r,pts,phi0,hb,warn:n?'':'La palanca no recorre ni un diente: aumenta la amplitud o el número de dientes.'}},
+    const phi0=((A+PI/2)%pa+pa)%pa,hb=phi0+Math.round((1.0*PI-phi0)/pa)*pa-0.03*pa;return{pa,A,n,d,h,Rr,r,pts,phi0,hb,warn:n?'':'La palanca no recorre ni un diente: aumenta la amplitud o el número de dientes.'}},
   state(p,c,th){th=Math.abs(th);const cyc=Math.floor(th/TAU),ph=th-cyc*TAU,lam=-c.A*Math.cos(ph),f=ph<PI,adv=c.n*c.pa,phi0=c.phi0;
     const phi=phi0+cyc*adv+(f?clamp(lam+c.A-c.d,0,adv):adv);return{a:th,lam,phi,f,s:(phi-phi0)*180/PI}},
   bounds(p,c){return[-p.R-60,-p.R-40,p.R+70,p.R+75]},
   read(p,c,st,v){return{lbl:'Avance de la rueda en cada ida',big:[fmt(c.n*360/p.Z,1),'°'],facts:[['Dientes que avanza',c.n],['Paso angular',fmt(360/p.Z,1)+'°'],['Recorrido muerto de la palanca',fmt(c.d*180/PI,1)+'°'],['Palanca',st.f?'ida (empuja)':'vuelta (resbala)'],['Velocidad media',fmt(S.rpm*c.n/p.Z,2)+' rpm']],warn:c.warn}},
-  pawl(c,phi,beta,hr,dl){const tip=[c.r(beta-phi)*Math.cos(beta),c.r(beta-phi)*Math.sin(beta)],hg=[hr*Math.cos(beta+dl),hr*Math.sin(beta+dl)];return{tip,hg}},
-  draw(g,p,c,st){const R=p.R,hb=c.hb,hp=this.pawl(c,st.phi,hb,R+16,0.32),dp=this.pawl(c,st.phi,st.lam+PI/2-0.03*c.pa,R+16,0.32);
-    g.fixed(-R-24,-R-34,R+24,-R-22);g.rect(-8,-R-22,8,0,C.steel2);g.fixed(hp.hg[0]-12,hp.hg[1]-6,hp.hg[0]-2,hp.hg[1]+18);
+  geo(p,c){const Rt=c.Rr+0.12*c.h,d=Math.max(26,p.R*0.48),hr=Math.hypot(Rt,d),dl=Math.atan2(d,Rt);return{Rt,hr,dl,Lp:d}},
+  pawl(c,g,phi,beta){const hg=[g.hr*Math.cos(beta+g.dl),g.hr*Math.sin(beta+g.dl)],t0=[g.Rt*Math.cos(beta),g.Rt*Math.sin(beta)],p0=Math.atan2(t0[1]-hg[1],t0[0]-hg[0]);
+    const tip=ps=>[hg[0]+g.Lp*Math.cos(ps),hg[1]+g.Lp*Math.sin(ps)],ok=ps=>{const[x,y]=tip(ps),r=Math.hypot(x,y);return r>=c.r(Math.atan2(y,x)-phi)-0.2&&r>=g.Rt-0.01};
+    let best=p0,br=1e9;for(let i=-60;i<=60;i++){const ps=p0+i*0.006;if(!ok(ps))continue;const[x,y]=tip(ps),r=Math.hypot(x,y);if(r<br){br=r;best=ps}}
+    return{hg,ps:best,tip:tip(best),sd:Math.sign((t0[0]-hg[0])*(-hg[1])-(t0[1]-hg[1])*(-hg[0]))||1}},
+  shapeP(L,sd){const o=[];for(let i=0;i<=10;i++){const a=PI/2+PI*i/10;o.push([6.5*Math.cos(a),6.5*Math.sin(a)])}
+    o.push([L*0.55,-5],[L-1.5,-3.4],[L+0.8,0.2],[L-3,2.6],[L*0.55,5.2],[0,6.5]);return o.map(([x,y])=>[x,-y*sd])},
+  drawPawl(g,q,L,anchor){const ca=Math.cos(q.ps),sa=Math.sin(q.ps),T=([x,y])=>[q.hg[0]+x*ca-y*sa,q.hg[1]+x*sa+y*ca];
+    const m=T([L*0.5,-q.sd*5]);if(anchor)g.springL(anchor[0],anchor[1],m[0],m[1],5,4,C.ink);
+    g.shape(this.shapeP(L,q.sd).map(T),C.brass,[],C.ink,1.2);g.circ(q.hg[0],q.hg[1],2.6,C.steel,C.ink)},
+  draw(g,p,c,st){const R=p.R,G0=this.geo(p,c),off=G0.dl-0.03*c.pa,hp=this.pawl(c,G0,st.phi,c.hb),la=st.lam+off,dp=this.pawl(c,G0,st.phi,st.lam+PI/2-0.03*c.pa);
+    g.fixed(-R-34,-R-34,R+24,-R-22);g.rect(-8,-R-22,8,0,C.steel2);
+    const pv=hp.hg;g.fixed(pv[0]-5,-R-22,pv[0]+5,pv[1]);
+    const hm=[(hp.hg[0]+hp.tip[0])/2,(hp.hg[1]+hp.tip[1])/2],hn=Math.hypot(...hm),ha=[hm[0]*(hn+16)/hn,hm[1]*(hn+16)/hn];g.fixed(ha[0]-4,ha[1]-4,ha[0]+4,ha[1]+4);g.line([ha,[pv[0],ha[1]]],C.mute,2);
     g.shape(rotPts(c.pts,st.phi),C.out,[[0,0,6]],C.ink,1);g.circ(0,0,6,C.steel);const[kx,ky]=rot(c.Rr*0.6,0,st.phi);g.circ(kx,ky,3,C.ink,null);
-    const lv=[[0,0],rot(0,R+50,st.lam)];g.shape(linkPts(0,0,lv[1][0],lv[1][1],10,7),C.motor,[[0,0,6]],C.ink,1.2,0.9);g.circ(lv[1][0],lv[1][1],7,C.steel2);
-    for(const q of[hp,dp]){g.shape(linkPts(q.hg[0],q.hg[1],q.tip[0],q.tip[1],4,2),C.brass);g.circ(q.hg[0],q.hg[1],2.5,C.ink)}
-    const o=[];for(let i=0;i<=30;i++){const a=PI/2-c.A+2*c.A*i/30;o.push([(R+62)*Math.cos(a),(R+62)*Math.sin(a)])}g.line(o,C.motor,1.5,[5,4]);
-    g.text(lv[1][0]*1.12,lv[1][1]*1.12+12,'Palanca',{c:C.motor});g.text(hp.hg[0]-24,hp.hg[1]+12,'Gatillo fijo',{al:'right'});g.text(R*0.7+12,-R*0.75,'Rueda',{al:'left',c:C.out})},
-  b3(H,p,c){const R=p.R,hb=c.hb;H.board(this.bounds(p,c),-30);H.box(-R-24,-R-34,R+24,-R-22,-30,16,'frame');H.box(-8,-R-22,8,-6,-30,-14,'steel2');
+    const tipL=rot(0,R+50,la);g.shape(linkPts(0,0,tipL[0],tipL[1],9,5),C.motor,[[0,0,6]],C.ink,1.2,0.8);g.circ(tipL[0],tipL[1],7,C.steel2);
+    const da=rot(0,G0.hr+18,la);
+    this.drawPawl(g,hp,G0.Lp,ha);this.drawPawl(g,dp,G0.Lp,da);g.circ(da[0],da[1],2,C.ink);
+    const o=[];for(let i=0;i<=30;i++){const a=PI/2+off-c.A+2*c.A*i/30;o.push([(R+62)*Math.cos(a),(R+62)*Math.sin(a)])}g.line(o,C.motor,1.5,[5,4]);
+    g.text(tipL[0]*1.12,tipL[1]*1.12+12,'Palanca',{c:C.motor});g.text(pv[0]-12,pv[1]-16,'Uña fija',{al:'right'});g.text(dp.hg[0]+12,dp.hg[1]+16,'Uña de empuje',{al:'left',sz:12});g.text(R*0.7+12,-R*0.75,'Rueda',{al:'left',c:C.out})},
+  b3(H,p,c){const R=p.R,G0=this.geo(p,c),off=G0.dl-0.03*c.pa;H.board(this.bounds(p,c),-30);H.box(-R-34,-R-34,R+24,-R-22,-30,16,'frame');H.box(-8,-R-22,8,-6,-30,-14,'steel2');
     const w=H.group();H.ext(c.pts,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,22,0,0,'steel',w);
     const lv=H.group();H.ext(linkPts(0,0,0,R+50,10,7),6,[[0,0,5]],12,'motor',lv);H.cylZ(6,12,40,0,R+50,'steel2',lv);
-    const q0=this.pawl(c,c.phi0,hb,R+16,0.32),Ln=Math.hypot(q0.tip[0]-q0.hg[0],q0.tip[1]-q0.hg[1]);const mk=()=>{const g=H.group();H.ext(linkPts(0,0,Ln,0,4,2),8,[],0,'brass',g);g.userData.Ln=Ln;return g};const hp=mk(),dp=mk();const h0=this.pawl(c,0,hb,R+16,0.32).hg;H.box(h0[0]-12,h0[1]-6,h0[0]-2,h0[1]+18,-30,6,'frame');
-    const set=(g,q)=>{g.position.set(q.hg[0],q.hg[1],0);g.rotation.z=Math.atan2(q.tip[1]-q.hg[1],q.tip[0]-q.hg[0]);g.scale.x=Math.hypot(q.tip[0]-q.hg[0],q.tip[1]-q.hg[1])/g.userData.Ln};
-    return{upd:st=>{w.rotation.z=st.phi;lv.rotation.z=st.lam;set(hp,this.pawl(c,st.phi,hb,R+16,0.32));set(dp,this.pawl(c,st.phi,st.lam+PI/2-0.03*c.pa,R+16,0.32))}}}
+    const h0=this.pawl(c,G0,c.phi0,c.hb),d0=this.pawl(c,G0,c.phi0,PI/2-0.03*c.pa);H.box(h0.hg[0]-5,-R-22,h0.hg[0]+5,h0.hg[1],-30,-8,'frame');H.cylZ(2.6,-8,10,h0.hg[0],h0.hg[1],'steel');
+    const hp=H.group();H.ext(this.shapeP(G0.Lp,h0.sd),9,[],3.5,'brass',hp);const dp=H.group();H.ext(this.shapeP(G0.Lp,d0.sd),9,[],3.5,'brass',dp);H.cylZ(2.6,-1,16,0,0,'steel',dp);
+    const set=(g,q)=>{g.position.set(q.hg[0],q.hg[1],0);g.rotation.z=q.ps};
+    return{upd:st=>{w.rotation.z=st.phi;lv.rotation.z=st.lam+off;set(hp,this.pawl(c,G0,st.phi,c.hb));set(dp,this.pawl(c,G0,st.phi,st.lam+PI/2-0.03*c.pa))}}}
 });
 
 // ===== Rueda libre =====
 def({id:'ruedalibre',name:'Rueda libre',sub:'Arrastra en un sentido, gira libre en el otro',
-  desc:'La rueda libre une dos piezas que giran: mientras la exterior (motriz) intenta girar más deprisa que la interior, los rodillos se acuñan en las rampas y las dos giran juntas. Si la motriz va más despacio, se para o gira hacia atrás, los rodillos se sueltan y la interior sigue girando sola por su inercia hasta que el rozamiento la frena. Es lo que pasa en una bicicleta cuando dejas de pedalear.',
-  formula:'Si n<sub>motriz</sub> ≥ n<sub>salida</sub> → giran juntas<br>Si n<sub>motriz</sub> &lt; n<sub>salida</sub> → la salida va libre',
-  hist:true,gy:'Velocidad (rpm): rojo motriz, azul salida',
-  params:[{k:'modo',l:'Qué hace la motriz',type:'seg',v:'parar',opts:[['parar','Pedalear y parar'],['atras','Pedalear y atrás'],['irregular','Pedaleo irregular']]},
-    {k:'roz',l:'Rozamiento de la salida',type:'num',min:5,max:100,step:5,v:25,u:'%'}],
-  calc(p){const n=6,ri=26,rh=7,Ro=40,ramp=[];for(let k=0;k<n;k++)for(let j=0;j<=12;j++){const t=j/12,a=(k+t)*TAU/n;ramp.push([(ri+rh*t)*Math.cos(a),(ri+rh*t)*Math.sin(a)])}return{n,ri,rh,Ro,ramp}},
+  desc:'Es el mecanismo del buje trasero de una bicicleta. El piñón (rojo), movido por la cadena, es un anillo que rodea al núcleo (azul), que va unido a la rueda. El núcleo tiene rampas y en cada rampa hay un rodillo empujado por un muelle. Cuando pedaleas, el piñón intenta adelantar al núcleo: arrastra los rodillos hacia la parte estrecha de la rampa, se acuñan y piñón, núcleo y rueda giran juntos. Si dejas de pedalear o pedaleas hacia atrás, la rueda va más deprisa que el piñón: los rodillos se van a la parte ancha, quedan sueltos y la rueda sigue girando sola hasta que el rozamiento la frena. Elige «Tú pedaleas» y arrastra el pedal en círculos.',
+  formula:'Si n<sub>piñón</sub> ≥ n<sub>rueda</sub> → giran juntos (arrastra)<br>Si n<sub>piñón</sub> &lt; n<sub>rueda</sub> → la rueda va libre',
+  hist:true,gy:'Velocidad (rpm): rojo piñón, azul rueda',
+  params:[{k:'modo',l:'Qué hace el ciclista',type:'seg',v:'mano',opts:[['mano','Tú pedaleas'],['parar','Pedalea y para'],['atras','Pedalea y va atrás'],['irregular','Irregular']]},
+    {k:'roz',l:'Rozamiento de la rueda',type:'num',min:5,max:100,step:5,v:25,u:'%'}],
+  calc(p){const n=6,ri=26,rh=7,Ro=40,ramp=[];for(let k=0;k<n;k++)for(let j=0;j<=12;j++){const t=j/12,a=(k+t)*TAU/n;ramp.push([(ri+rh*t)*Math.cos(a),(ri+rh*t)*Math.sin(a)])}
+    const m=6.5,rs=m*18/2,r2=m*27/2,cx=-235,cr=104,cc=(rs-r2)/Math.abs(cx),vx=cc*Math.sign(cx),vy=Math.sqrt(1-cc*cc),path=[];
+    const a0=Math.atan2(vy,vx),arc=(x,y,r,f,t,n)=>{for(let i=0;i<=n;i++){const a=f+(t-f)*i/n;path.push([x+r*Math.cos(a),y+r*Math.sin(a)])}};
+    arc(0,0,rs,a0,-a0,40);arc(cx,0,r2,-a0,-TAU+a0,60);path.push(path[0]);const cum=[0];for(let i=1;i<path.length;i++)cum.push(cum[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
+    return{n,ri,rh,Ro,ramp,m,rs,r2,cx,cr,path,cum,len:cum[cum.length-1]}},
   win(p,t){const T=6,u=t%T;if(p.modo==='irregular')return S.rpm*(0.55+0.45*Math.sin(TAU*t/2.4))*(u<4.5?1:0.2);if(u<3)return S.rpm*Math.min(1,u/0.5);return p.modo==='atras'?-0.5*S.rpm*Math.min(1,(u-3)/0.4):S.rpm*Math.max(0,1-(u-3)/0.25)},
-  tick(p,c,dth,dt){if(!dt)return;const R=S.R;R.t+=dt;R.w1=this.win(p,R.t);const dec=p.roz/100*Math.max(S.rpm,10)*0.9*dt;R.w2=Math.max(R.w1,Math.max(0,R.w2-dec));
-    R.a1+=R.w1/60*TAU*dt*S.dir;R.a2+=R.w2/60*TAU*dt*S.dir;histPush(R.w1,R.w2)},
-  state(p,c){const R=S.R;return{a1:R.a1,a2:R.a2,w1:R.w1,w2:R.w2,lock:R.w2-R.w1<0.05,s:0}},
-  bounds(p,c){return[-110,-100,110,95]},
-  read(p,c,st){return{lbl:'Velocidad de la salida',big:[fmt(st.w2,0),'rpm'],facts:[['Velocidad de la motriz',fmt(st.w1,0)+' rpm'],['Estado',st.lock?'arrastra (giran juntas)':'libre (rodillos sueltos)']]}},
-  draw(g,p,c,st){const sp=gearPts(18,7);g.fixed(-30,-92,30,-80);g.rect(-8,-80,8,0,C.steel2);
-    g.shape(rotPts(sp,st.a1),C.motor,[circPts(c.Ro,96)],C.ink,1,0.9);g.circ(0,0,c.Ro,null,C.ink);
+  tick(p,c,dth,dt){if(!dt)return;const R=S.R;R.t+=dt;let dir=S.dir;
+    if(p.modo==='mano'){const dc=R.cacc||0;R.cacc=0;dir=1;R.cw=(R.cw||[]).filter(q=>R.t-q[0]<0.5);R.cw.push([R.t,dc]);const sum=R.cw.reduce((u,q)=>u+q[1],0);R.w1=sum*c.r2/c.rs/0.5*60/TAU;if(Math.abs(R.w1)<0.05)R.w1=0}else R.w1=this.win(p,R.t);
+    const dec=p.roz/100*Math.max(S.rpm,10)*0.9*dt;R.w2=Math.max(R.w1,Math.max(0,R.w2-dec));
+    const gp=R.w2-R.w1;if(gp<Math.max(0.3,0.06*R.w2))R.lk=true;else if(gp>Math.max(0.6,0.15*R.w2))R.lk=false;
+    R.a1+=R.w1/60*TAU*dt*dir;R.a2+=R.w2/60*TAU*dt*dir;histPush(R.w1,R.w2)},
+  grab(p,c,x,y){return p.modo==='mano'&&Math.hypot(x-c.cx,y)<c.cr+22},
+  dragTo(p,c,x,y){const R=S.R,a=Math.atan2(y,x-c.cx);if(R.clast!==undefined){let d=a-R.clast;d=((d+PI)%TAU+TAU)%TAU-PI;R.cacc=(R.cacc||0)+d}R.clast=a},
+  drop(){S.R.clast=undefined},
+  state(p,c){const R=S.R;return{a1:R.a1,a2:R.a2,w1:R.w1,w2:R.w2,lock:!!R.lk&&R.w2>0.05,s:0}},
+  bounds(p,c){return[c.cx-c.cr-20,-122,118,122]},
+  read(p,c,st){return{lbl:'Velocidad de la rueda',big:[fmt(st.w2,0),'rpm'],facts:[['Velocidad del piñón',fmt(st.w1,0)+' rpm'],['Pedales',fmt(st.w1*c.rs/c.r2,0)+' rpm'],['Estado',st.lock?'arrastra (giran juntos)':st.w2>0.05?'libre (rodillos sueltos)':'parada']]}},
+  draw(g,p,c,st){const sp=gearPts(18,c.m),ca=st.a1*c.rs/c.r2;
+    for(let k=0;k<20;k++){const a=st.a2+k*TAU/20;g.line([[20*Math.cos(a),20*Math.sin(a)],[100*Math.cos(a+0.12),100*Math.sin(a+0.12)]],C.mute,1)}
+    g.shape(circPts(108,120),'#3c4046',[circPts(98,120)],C.ink,1);g.shape(circPts(99,120),C.steel2,[circPts(95,120)],C.ink,0.8);
+    g.shape(rotPts(sp,st.a1),C.motor,[circPts(c.Ro,96)],C.ink,1,0.92);g.circ(0,0,c.Ro,null,C.ink);
     g.shape(rotPts(c.ramp,st.a2),C.out,[[0,0,7]],C.ink,1);
-    for(let k=0;k<c.n;k++){const a=st.a2+(k+(st.lock?0.86:0.6))*TAU/c.n,rr=(c.Ro-(c.ri+c.rh*(st.lock?0.86:0.6)))/2,rc=c.Ro-rr;g.circ(rc*Math.cos(a),rc*Math.sin(a),rr-0.3,C.steel)}
-    g.circ(0,0,7,C.steel);g.rarrow(0,0,c.ri-8,Math.sign(st.w2||1)*S.dir,C.out);
-    g.text(0,78,st.lock?'ARRASTRA':'LIBRE',{c:st.lock?C.motor:C.out,sz:16,b:700});g.text(76,-62,'Piñón (motriz)',{al:'left',c:C.motor});g.text(-76,-62,'Núcleo (salida)',{al:'right',c:C.out})},
-  b3(H,p,c){H.ground(-92);H.box(-30,-92,30,-80,-20,20,'frame');H.box(-8,-80,8,-10,-30,-18,'steel2');
-    const s=H.group();H.ext(gearPts(18,7),10,[[0,0,c.Ro]],0,'motor',s);const o=H.group();H.ext(c.ramp,10,[[0,0,7]],0,'out',o);
+    const f=st.lock?0.86:0.55,rr=(c.Ro-(c.ri+c.rh*f))/2,rc=c.Ro-rr;
+    for(let k=0;k<c.n;k++){const a=st.a2+(k+f)*TAU/c.n,a0=st.a2+(k+0.08)*TAU/c.n,ac=a-rr/rc*1.05;g.springL((rc-1)*Math.cos(a0),(rc-1)*Math.sin(a0),rc*Math.cos(ac),rc*Math.sin(ac),3.2,3,C.ink);
+      g.circ(rc*Math.cos(a),rc*Math.sin(a),rr-0.3,st.lock?C.brass:C.steel)}
+    g.circ(0,0,7,C.steel);
+    const cp=(i)=>{let lo=0,hi=c.cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(c.cum[m]<=i)lo=m;else hi=m}const t=(i-c.cum[lo])/((c.cum[hi]-c.cum[lo])||1);return[c.path[lo][0]+(c.path[hi][0]-c.path[lo][0])*t,c.path[lo][1]+(c.path[hi][1]-c.path[lo][1])*t]};
+    const cg=gearPts(27,c.m).map(([x,y])=>[x,y]);g.shape(rotPts(cg,ca,c.cx,0),C.steel2,[circPts(c.r2-14,80).map(([x,y])=>[x+c.cx,y])],C.ink,1);
+    for(let k=0;k<5;k++){const a=ca+k*TAU/5;g.line([[c.cx+12*Math.cos(a),12*Math.sin(a)],[c.cx+(c.r2-12)*Math.cos(a),(c.r2-12)*Math.sin(a)]],C.steel2,5)}
+    g.line(c.path,'#3c4046',4.5);const pitch=12.7,off=((-st.a1*c.rs)%pitch+pitch)%pitch;for(let s=off;s<c.len;s+=pitch){const[x,y]=cp(s);g.circ(x,y,1.6,C.paper,null)}
+    const pe=[c.cx+c.cr*Math.cos(ca),c.cr*Math.sin(ca)];g.shape(linkPts(c.cx,0,pe[0],pe[1],11,7),C.ink,[[c.cx,0,5]],C.ink,1);g.circ(c.cx,0,5,C.steel);
+    g.shape([[pe[0]-13,pe[1]-5],[pe[0]+13,pe[1]-5],[pe[0]+13,pe[1]+5],[pe[0]-13,pe[1]+5]],C.brass,[],C.ink,1.2);
+    g.text(0,114,st.lock?'ARRASTRA':st.w2>0.05?'LIBRE':'PARADA',{c:st.lock?C.motor:C.out,sz:17,b:700});
+    g.text(c.cx,114,p.modo==='mano'?'Plato y pedal: arrástralo en círculos':'Plato y pedal',{c:p.modo==='mano'?C.motor:C.ink,b:p.modo==='mano'?700:400});g.text(-118,-112,st.lock?'El piñón arrastra: los rodillos se acuñan en la parte estrecha de las rampas':st.w2>0.05?'La rueda va más deprisa que el piñón: los rodillos se sueltan y la rueda gira sola':'Todo parado',{c:st.lock?C.motor:C.out,b:600});
+    g.text(62,70,'Piñón',{al:'left',c:C.motor});g.text(78,-86,'Rueda',{al:'left',c:C.out})},
+  b3(H,p,c){H.ground(-112);H.box(-30,-112,30,-104,-30,20,'frame');H.box(-8,-104,8,-10,-30,-18,'steel2');H.box(c.cx-8,-112,c.cx+8,-10,-30,-14,'frame');
+    const s=H.group();H.ext(gearPts(18,c.m),10,[[0,0,c.Ro]],0,'motor',s);const o=H.group();H.ext(c.ramp,10,[[0,0,7]],0,'out',o);
     const rl=[];for(let k=0;k<c.n;k++)rl.push(H.cylZ(4,-5,5,0,0,'steel'));H.cylZ(7,-50,12,0,0,'steel',o);
-    const wh=H.group(o);wh.position.z=-45;wh.add(new H.T.Mesh(new H.T.TorusGeometry(95,4,12,96),H.mat('dark')));for(let k=0;k<12;k++){const b=H.box(-1,0,1,95,-1,1,'steel2',wh);b.geometry.translate(0,0,0);b.rotation.z=k*TAU/12;b.position.set(0,0,0);b.geometry.translate(0,47.5,0)}
-    return{upd:st=>{s.rotation.z=st.a1;o.rotation.z=st.a2;const f=st.lock?0.86:0.6,rr=(c.Ro-(c.ri+c.rh*f))/2,rc=c.Ro-rr;rl.forEach((m,k)=>{const a=st.a2+(k+f)*TAU/c.n;m.position.set(rc*Math.cos(a),rc*Math.sin(a),0);m.scale.set(rr/4,rr/4,1)})}}}
+    const wh=H.group(o);wh.position.z=-45;wh.add(new H.T.Mesh(new H.T.TorusGeometry(102,5,12,96),H.mat('dark')));for(let k=0;k<20;k++){const b=H.box(-0.8,0,0.8,98,-0.8,0.8,'steel2',wh);b.geometry.translate(0,49,0);b.position.set(0,0,0);b.rotation.z=k*TAU/20}
+    const cr=H.group(null,c.cx,0,0);H.ext(gearPts(27,c.m),6,[[0,0,c.r2-14]],0,'steel2',cr);for(let k=0;k<5;k++){const b=H.box(-2.5,0,2.5,c.r2-12,-2,2,'steel2',cr);b.geometry.translate(0,(c.r2-12)/2,0);b.position.set(0,0,0);b.rotation.z=k*TAU/5}
+    H.cylZ(6,-30,12,0,0,'steel',cr);const arm=H.group(cr);H.ext(linkPts(0,0,c.cr,0,11,7),6,[[0,0,5]],12,'dark',arm);H.box(c.cr-13,-5,c.cr+13,5,16,44,'brass',arm);
+    const pts=c.path.slice(0,-1).map(([x,y])=>new H.T.Vector3(x,y,0));H.add(new H.T.TubeGeometry(new H.T.CatmullRomCurve3(pts,true),400,2.6,6,true),'dark');
+    return{upd:st=>{s.rotation.z=st.a1;o.rotation.z=st.a2;cr.rotation.z=st.a1*c.rs/c.r2;const f=st.lock?0.86:0.55,rr=(c.Ro-(c.ri+c.rh*f))/2,rc=c.Ro-rr;rl.forEach((m,k)=>{const a=st.a2+(k+f)*TAU/c.n;m.position.set(rc*Math.cos(a),rc*Math.sin(a),0);m.scale.set(rr/4,rr/4,1)})}}}
 });
 
 // ===== Embrague =====
 def({id:'embrague',name:'Embrague',sub:'Une y separa el motor de la transmisión',
-  desc:'El embrague de fricción une el volante del motor con el eje de la caja de cambios. Los muelles aprietan el disco (con forros de fricción) entre el volante y el plato de presión, y el rozamiento hace que todo gire junto. Al pisar el pedal, el cojinete de empuje separa el plato, el disco queda libre y el eje de salida deja de recibir giro. A medio pisar el disco patina: transmite algo de fuerza pero gira más despacio que el motor; así se arranca suavemente.',
-  formula:'Par transmisible = μ · F<sub>muelles</sub> · r<sub>media</sub> · nº de caras<br>Patina si el par de la carga supera al transmisible',
+  desc:'El embrague de fricción une el volante del motor con el eje de la caja de cambios. El volante, la tapa, el plato de presión y el diafragma giran siempre con el motor (rojo). El disco lleva forros de fricción en las dos caras y su cubo tiene estrías por dentro: encaja en las estrías del eje de salida, así que gira siempre con ese eje pero puede deslizarse a lo largo de él. Sin pisar el pedal, el diafragma (un muelle en forma de plato) aprieta el plato de presión contra el disco y el disco contra el volante: el rozamiento hace que todo gire junto. Al pisar el pedal, la horquilla empuja el cojinete contra el centro del diafragma; éste bascula sobre su apoyo de la tapa y deja de apretar el plato, el disco queda suelto y el eje de salida deja de recibir giro. A medio pisar el disco patina: transmite algo de fuerza pero gira más despacio que el motor; así se arranca suavemente. Arrastra el pedal con el ratón o con el dedo.',
+  formula:'Par transmisible = μ · F<sub>muelle</sub> · r<sub>media</sub> · nº de caras<br>Patina si el par de la carga supera al transmisible',
   hist:true,gy:'Velocidad (rpm): rojo motor, azul salida',
   params:[{k:'ped',l:'Pedal pisado',type:'num',min:0,max:100,step:1,v:0,u:'%'},
+    {k:'pis',type:'btn',label:()=>'🦶 Pisar / soltar el pedal',act:()=>setParam('ped',P.ped>50?0:100)},
     {k:'car',l:'Carga en la salida',type:'num',min:0,max:100,step:5,v:30,u:'%'}],
-  calc(p){const f=clamp((75-p.ped)/45,0,1);return{f,gap:clamp((p.ped-30)/45,0,1)*6}},
+  calc(p){const f=clamp((75-p.ped)/45,0,1),gap=clamp((p.ped-30)/45,0,1)*8,dd=gap*0.4,xo=-22+gap,xi=-4-(xo+4)*3.4,B=[xi+10,16],F=[78,44],T=[F[0]+(F[0]-B[0])*0.7,F[1]+(F[1]-B[1])*0.7],
+      al=-0.3+0.6*p.ped/100,Pp=[118,150],dv=[Math.sin(al),-Math.cos(al)],Q=[Pp[0]+30*dv[0],Pp[1]+30*dv[1]],pad=[Pp[0]+64*dv[0],Pp[1]+64*dv[1]];
+    return{f,gap,dd,xo,xi,B,F,T,al,Pp,Q,pad}},
   tick(p,c,dth,dt){if(!dt)return;const R=S.R;R.t+=dt;R.w1=S.rpm;const Tm=2.2*Math.max(S.rpm,10)*c.f,Tl=(0.04+p.car/100*0.9)*Math.max(S.rpm,10);const dw=R.w1-R.w2;
     if(Math.abs(dw)<0.01*Math.max(R.w1,1)&&Tm>=Tl)R.w2=R.w1;else{const acc=Math.sign(dw)*Tm-(R.w2>0?Tl:Math.min(Tl,Math.max(0,Math.sign(dw)*Tm)));let w=R.w2+acc*dt;
       if((R.w2-R.w1)*(w-R.w1)<=0&&Tm>=Tl)w=R.w1;R.w2=Math.max(0,w)}
     R.a1+=R.w1/60*TAU*dt*S.dir;R.a2+=R.w2/60*TAU*dt*S.dir;histPush(R.w1,R.w2)},
   state(p,c){const R=S.R;return{a1:R.a1,a2:R.a2,w1:R.w1,w2:R.w2,s:0}},
-  bounds(p,c){return[-150,-100,170,110]},
-  read(p,c,st){const sl=st.w1>0?(1-st.w2/st.w1)*100:0,est=c.f===0?'desembragado':sl<1?'embragado':'patinando';return{lbl:'Velocidad de la salida',big:[fmt(st.w2,0),'rpm'],facts:[['Velocidad del motor',fmt(st.w1,0)+' rpm'],['Estado',est],['Deslizamiento',fmt(Math.max(0,sl),0)+' %'],['Presión de los muelles',fmt(c.f*100,0)+' %']]}},
-  spin(g,x0,x1,R,a,n,fill,al=1){g.rect(x0,-R,x1,R,fill,C.ink,1.1,al);for(let k=0;k<n;k++){const b=a+k*TAU/n;if(Math.cos(b)<0)g.line([[x0,R*Math.sin(b)],[x1,R*Math.sin(b)]],C.ink,0.6)}},
-  draw(g,p,c,st){const gp=c.gap;g.fixed(-150,-96,170,-88);g.fixed(-120,-88,-108,-8);g.fixed(140,-88,152,-8);
-    this.spin(g,-145,-50,6,st.a1,6,C.steel);this.spin(g,-52,-38,78,st.a1,16,C.motor,0.9);
-    this.spin(g,-10,160,6,st.a2,6,C.steel);g.rect(-37+gp*0.5,-62,-29+gp*0.5,62,'#6b4a2b');this.spin(g,-36+gp*0.5,-30+gp*0.5,22,st.a2,8,C.out);
-    this.spin(g,-28+gp,-20+gp,64,st.a1,14,C.steel2);
-    g.rect(-38,74,10,80,C.motor,C.ink,1,0.9);g.rect(4,30,10,80,C.motor,C.ink,1,0.9);g.rect(-38,-80,10,-74,C.motor,C.ink,1,0.9);g.rect(4,-80,10,-30,C.motor,C.ink,1,0.9);
-    for(const y of[44,-44])g.line((()=>{const o=[],x0=-20+gp,x1=4,n=5;for(let i=0;i<=2*n;i++)o.push([x0+(x1-x0)*i/(2*n),y+(i%2?6:-6)]);return o})(),C.mute,1.6);
-    const bx=14+gp*1.2;g.rect(bx,-14,bx+10,14,C.steel2);g.line([[bx+12,0],[bx+30,60],[bx+30,96]],C.mute,3);g.circ(bx+30,60,3,C.ink);
-    this.spin(g,120,132,50,st.a2,12,C.out);
-    g.text(-45,96,'Volante (motor)',{c:C.motor});g.text(-33,-74,'Disco',{dy:-14});g.text(bx+36,96,'Pedal '+p.ped+' %',{al:'left'});g.text(126,62,'Salida',{c:C.out})},
-  b3(H,p,c){const gp=c.gap;H.ground(-96);H.box(-150,-96,170,-88,-60,60,'frame');H.box(-120,-88,-108,-8,-14,14,'frame');H.box(140,-88,152,-8,-14,14,'frame');
-    const a1=H.group(),a2=H.group();H.cylX(6,-145,-38,0,0,'steel',a1);H.cylX(78,-52,-38,0,0,'motor',a1);
-    const cov=H.tubeX(70,74,-38,10,0,0,'motor',a1);H.box(4,-74,10,74,-4,4,'motor',a1);
-    const pp=H.group(a1);H.tubeX(14,64,-28,-20,0,0,'steel2',pp);for(let k=0;k<6;k++){const a=k*TAU/6;H.cylX(4,-20,4,44*Math.cos(a),44*Math.sin(a),'dark',pp)}
-    H.cylX(6,-10,160,0,0,'steel',a2);const ds=H.group(a2);H.tubeX(22,62,-37,-29,0,0,'dark',ds);H.cylX(22,-36,-30,0,0,'out',ds);H.cylX(50,120,132,0,0,'out',a2);H.box(120,40,132,50,-4,4,'steel',a2);
-    H.box(-52,60,-38,72,-3,3,'steel',a1);const br=H.group();H.cylX(14,0,10,0,0,'steel2',br);
-    return{upd:st=>{a1.rotation.x=st.a1;a2.rotation.x=st.a2;pp.position.x=gp;ds.position.x=gp*0.5;br.position.x=14+gp*1.2}}}
+  bounds(p,c){return[-150,-126,170,166]},
+  grab(p,c,x,y){return Math.hypot(x-c.pad[0],y-c.pad[1])<22||(Math.hypot(x-c.Pp[0],y-c.Pp[1])<70&&y<c.Pp[1]&&Math.abs(Math.atan2(x-c.Pp[0],c.Pp[1]-y)-c.al)<0.25)},
+  dragTo(p,c,x,y){const al=Math.atan2(x-c.Pp[0],c.Pp[1]-y);setParam('ped',Math.round(clamp((al+0.3)/0.6*100,0,100)))},
+  read(p,c,st){const sl=st.w1>0?(1-st.w2/st.w1)*100:0,est=c.f===0?'desembragado':sl<1?'embragado':'patinando';return{lbl:'Velocidad de la salida',big:[fmt(st.w2,0),'rpm'],facts:[['Velocidad del motor',fmt(st.w1,0)+' rpm'],['Pedal',p.ped+' %'],['Estado',est],['Deslizamiento',fmt(Math.max(0,sl),0)+' %'],['Presión del diafragma',fmt(c.f*100,0)+' %']]}},
+  ring(g,x0,x1,ri,ro,a,n,fill,al=1){for(const sg of[1,-1]){g.rect(x0,sg*ri,x1,sg*ro,fill,C.ink,1.1,al);for(let k=0;k<n;k++){const b=a+k*TAU/n,y=ro*Math.sin(b);if(Math.cos(b)<0&&sg*y>ri&&sg*y<ro)g.line([[x0,y],[x1,y]],C.ink,0.6)}}},
+  draw(g,p,c,st){const{gap,dd,xo,xi,B,F,T,Pp,Q,pad,al}=c,a1=st.a1,a2=st.a2,lin='#6b4a2b';
+    g.fixed(-150,-122,170,-114);g.fixed(-120,-114,-108,-8);g.fixed(140,-114,152,-8);
+    this.ring(g,-145,-52,0,6,a1,6,C.steel);
+    this.ring(g,-38,-14,0,6,a2,6,C.steel);for(let x=-37;x<-15;x+=3)g.rect(x,-6,x+1.5,6,C.steel2,null);this.ring(g,-14,160,0,6,a2,6,C.steel);
+    this.ring(g,-52,-38,0,78,a1,16,C.motor,0.9);
+    g.rect(-38,74,10,80,C.motor,C.ink,1,0.9);g.rect(-38,-80,10,-74,C.motor,C.ink,1,0.9);g.rect(4,54,10,74,C.motor,C.ink,1,0.9);g.rect(4,-74,10,-54,C.motor,C.ink,1,0.9);
+    for(const sg of[1,-1]){g.rect(-6,sg*50,-2,sg*74,C.steel2);g.circ(-4,sg*50,2.6,C.ink)}
+    this.ring(g,-38+dd,-35+dd,38,60,a2,10,lin);this.ring(g,-33+dd,-30+dd,38,60,a2,10,lin);this.ring(g,-35+dd,-33+dd,12,60,a2,10,C.out);
+    g.rect(-36+dd,-12,-25+dd,12,C.out,C.ink,1.1);for(let k=0;k<8;k++){const b=a2+k*TAU/8,y=12*Math.sin(b);if(Math.cos(b)<0)g.line([[-36+dd,y],[-25+dd,y]],C.ink,0.6)}
+    this.ring(g,-30+gap,-22+gap,16,64,a1,12,C.steel2);
+    for(const sg of[1,-1])g.line([[xi,sg*16],[-4,sg*50],[xo,sg*60]],C.ink,3.2);
+    g.rect(xi,-16,xi+10,16,C.steel2);g.rect(xi+2,-6,xi+8,6,C.steel);
+    g.line([B,F,T],C.mute,4.5);g.circ(F[0],F[1],3.2,C.paper,C.ink);g.fixed(F[0]+4,F[1]-7,F[0]+14,F[1]+7);
+    g.line([T,Q],C.mute,2.5);g.circ(T[0],T[1],2.4,C.ink);g.circ(Q[0],Q[1],2.4,C.ink);
+    g.fixed(Pp[0]-12,Pp[1],Pp[0]+12,Pp[1]+9);g.line([Pp,pad],C.ink,5);g.circ(Pp[0],Pp[1],3.5,C.paper,C.ink);
+    const ca=Math.cos(al),sa=Math.sin(al),pd=(u,v)=>[pad[0]+u*ca-v*sa,pad[1]+u*sa+v*ca];g.shape([pd(-15,-4),pd(15,-4),pd(15,4),pd(-15,4)],C.brass,[],C.ink,1.2);
+    this.ring(g,120,132,6,50,a2,12,C.out);
+    g.text(-45,90,'Volante (motor)',{c:C.motor});g.text(-130,14,'Motor',{c:C.motor});g.text(126,-62,'Salida',{c:C.out});
+    g.line([[-34+dd,-62],[-34+dd,-86]],C.out,1);g.text(-34+dd,-93,'Disco con estrías',{c:C.out,al:'right'});
+    g.line([[-26+gap,-66],[-26+gap,-98]],C.mute,1);g.text(-26+gap,-105,'Plato de presión',{});
+    const mx=(xi+(-4))/2,my=-(16+50)/2;g.line([[mx,my-2],[mx+6,-86]],C.mute,1);g.text(mx+6,-93,'Diafragma (muelle)',{al:'left'});
+    g.text(xi+5,-26,'Cojinete',{sz:12});g.text(F[0]-6,F[1]-12,'Horquilla',{al:'right',sz:12});
+    g.text(pad[0]+22,pad[1]-4,'Pedal '+p.ped+' %',{al:'left',b:700});g.text(pad[0]+22,pad[1]-20,'arrástralo',{al:'left',sz:12,c:C.mute})},
+  b3(H,p,c){const{gap,dd,xo,xi,B,F,T,Pp,Q,al}=c;H.ground(-122);H.box(-150,-122,170,-114,-60,60,'frame');H.box(-120,-114,-108,-8,-14,14,'frame');H.box(140,-114,152,-8,-14,14,'frame');
+    const a1=H.group(),a2=H.group();H.cylX(6,-145,-52,0,0,'steel',a1);H.cylX(78,-52,-38,0,0,'motor',a1);
+    const cm=new H.T.MeshStandardMaterial({color:0xd7262e,metalness:.25,roughness:.45,transparent:true,opacity:.28,depthWrite:false,side:H.T.DoubleSide});for(const m of[H.tubeX(74,80,-38,10,0,0,'motor',a1),H.tubeX(54,80,4,10,0,0,'motor',a1)]){m.material=cm;m.castShadow=false;m.renderOrder=2}for(let k=0;k<8;k++){const b=k*TAU/8;H.cylX(2,-6,4,50*Math.cos(b),50*Math.sin(b),'dark',a1)}
+    const pp=H.group(a1);H.tubeX(16,64,-30,-22,0,0,'steel2',pp);pp.position.x=gap;
+    const fing=[];for(let k=0;k<12;k++){const fg=H.group(a1);fg.rotation.x=k*TAU/12;fing.push(H.bar(1.6,9,'steel2',fg))}
+    H.cylX(6,-38,160,0,0,'steel',a2);for(let k=0;k<6;k++){const b=k*TAU/6,m=H.box(-38,-1,-14,1,-1,1,'dark',a2);m.position.set(-26,6*Math.cos(b),6*Math.sin(b))}
+    const ds=H.group(a2);H.tubeX(38,60,-38,-35,0,0,'dark',ds);H.tubeX(38,60,-33,-30,0,0,'dark',ds);H.tubeX(6.5,60,-35,-33,0,0,'out',ds);H.tubeX(6.5,12,-36,-25,0,0,'out',ds);ds.position.x=dd;
+    H.cylX(50,120,132,0,0,'out',a2);
+    const br=H.group();H.tubeX(7,16,0,10,0,0,'steel2',br);br.position.x=xi;
+    const fk=H.bar(5,10,'dark'),fk2=H.bar(5,10,'dark');H.cylZ(3,-12,12,F[0],F[1],'steel');H.box(F[0]+4,F[1]-7,F[0]+14,F[1]+7,-12,12,'frame');
+    const rod=H.bar(3,3,'steel2');H.box(Pp[0]-12,Pp[1],Pp[0]+12,Pp[1]+9,-14,14,'frame');H.cylZ(3.5,-10,10,Pp[0],Pp[1],'steel');
+    const pg=H.group(null,Pp[0],Pp[1],0);H.box(-2.5,-64,2.5,0,-3,3,'dark',pg);H.box(-15,-68,15,-60,-12,12,'brass',pg);
+    return{upd:st=>{a1.rotation.x=st.a1;a2.rotation.x=st.a2;pp.position.x=c.gap;ds.position.x=c.dd;br.position.x=c.xi;fing.forEach(m=>m.userData.set(c.xi,16,c.xo,60,0));
+      fk.userData.set(c.B[0],c.B[1],c.F[0],c.F[1],0);fk2.userData.set(c.F[0],c.F[1],c.T[0],c.T[1],0);rod.userData.set(c.T[0],c.T[1],c.Q[0],c.Q[1],6);pg.rotation.z=c.al}}}
 });
 
 // ===== Juntas de transmisión =====
@@ -762,6 +845,7 @@ function buildParams(){const box=$('params');box.innerHTML='';S.inp={};
       d.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;P[q.k]=b.dataset.v;if(q.apply)q.apply(P);changed(true)}}
     box.appendChild(d)}
   if(M.note){const n=document.createElement('p');n.className='cap';n.textContent=M.note;box.appendChild(n);const a=document.createElement('p');a.className='cap';a.id='adjNote';a.style.color='var(--out)';a.style.fontWeight='600';box.appendChild(a)}}
+function setParam(k,v){if(P[k]===v)return;P[k]=v;const o=S.inp&&S.inp[k];if(o&&o.q.type==='num'){o.inp.value=v;o.b.textContent=fmt(v,2)+' '+o.q.u;changed()}else changed(true)}
 function changed(rebuild){recalc();if(rebuild)buildParams();updTable();if(V3&&V3.on)V3.key=''}
 function updTable(){$('tableBox').innerHTML=M.table?M.table(P,CC):''}
 $('tableBox').addEventListener('click',e=>{const tr=e.target.closest('tr[data-g]');if(tr){P.g=tr.dataset.g;changed(true)}});
@@ -782,9 +866,9 @@ const toW=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left-G.ox)/
 function startDraw(){if(!M.pad)return;close3D();$('warn').style.display='none';S.drawing=true;S.stroke=[];S.zoom=1;S.panX=S.panY=0;$('drawBtn').textContent='✕ Cancelar dibujo';$('stage').classList.add('drawing')}
 function endDraw(){S.drawing=false;S.stroke=[];$('drawBtn').textContent='✎ Dibujar';$('stage').classList.remove('drawing')}
 $('drawBtn').onclick=()=>S.drawing?endDraw():startDraw();
-let drag=null;cv.addEventListener('pointerdown',e=>{if(S.drawing){S.pen=true;S.stroke=[toW(e)];cv.setPointerCapture(e.pointerId);return}drag={x:e.clientX,y:e.clientY,px:S.panX,py:S.panY};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(S.drawing){if(S.pen){const q=toW(e),l=S.stroke[S.stroke.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>0.8)S.stroke.push(q)}return}if(drag){S.panX=drag.px+e.clientX-drag.x;S.panY=drag.py+e.clientY-drag.y}});
-cv.addEventListener('pointerup',()=>{drag=null;if(S.drawing&&S.pen){S.pen=false;if(M.padDone(P,S.stroke)){P.perfil='mano';endDraw();changed(true)}else{const w=$('warn');w.textContent=P.tipo==='tambor'?'Dibuja la ranura de arriba a abajo, recorriendo casi toda la altura.':'Dibuja una línea cerrada que rodee el eje (la cruz).';w.style.display='block';S.stroke=[]}}});
+let drag=null;cv.addEventListener('pointerdown',e=>{if(S.drawing){S.pen=true;S.stroke=[toW(e)];cv.setPointerCapture(e.pointerId);return}if(M.grab&&M.grab(P,CC,...toW(e))){S.grab=true;cv.setPointerCapture(e.pointerId);M.dragTo(P,CC,...toW(e));return}drag={x:e.clientX,y:e.clientY,px:S.panX,py:S.panY};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(S.grab){M.dragTo(P,CC,...toW(e));return}if(!drag&&!S.drawing)cv.style.cursor=M.grab&&M.grab(P,CC,...toW(e))?'grab':'';if(S.drawing){if(S.pen){const q=toW(e),l=S.stroke[S.stroke.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>0.8)S.stroke.push(q)}return}if(drag){S.panX=drag.px+e.clientX-drag.x;S.panY=drag.py+e.clientY-drag.y}});
+cv.addEventListener('pointerup',()=>{drag=null;if(S.grab){S.grab=false;if(M.drop)M.drop(P,CC);return}if(S.drawing&&S.pen){S.pen=false;if(M.padDone(P,S.stroke)){P.perfil='mano';endDraw();changed(true)}else{const w=$('warn');w.textContent=P.tipo==='tambor'?'Dibuja la ranura de arriba a abajo, recorriendo casi toda la altura.':'Dibuja una línea cerrada que rodee el eje (la cruz).';w.style.display='block';S.stroke=[]}}});
 cv.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaY<0?1.12:1/1.12,r=cv.getBoundingClientRect(),mx=e.clientX-r.left-W/2-S.panX,my=e.clientY-r.top-Hh/2-S.panY;S.zoom*=k;S.panX-=mx*(k-1);S.panY-=my*(k-1)},{passive:false});
 function draw2D(s){const d=G.dpr,[x0,y0,x1,y1]=S.drawing?M.padBounds(P,CC):M.bounds(P,CC),top=70,bot=60,sc=Math.min((W-40)/(x1-x0),(Hh-top-bot)/(y1-y0))*S.zoom;
   G.s=sc;G.ox=W/2+S.panX-(x0+x1)/2*sc;G.oy=top+(Hh-top-bot)/2+S.panY+(y0+y1)/2*sc;
@@ -876,6 +960,7 @@ function init3D(T,OrbitControls,RoomEnvironment){
       return add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),N*2,r,6),col,par)},
     wheelX(R,x,col,par){const t=new T.TorusGeometry(R,4,12,48);t.rotateY(PI/2);const m=add(t,col,par);m.position.x=x;for(let k=0;k<3;k++){const b=this.box(x-2.5,0,x+2.5,R,-2.5,2.5,col,par);b.rotation.x=k*TAU/3;b.position.set(x,0,0);b.geometry.translate(0,R/2,0)}
       this.cylX(5,x-14,x,R,0,col,par)},
+    bar(w,d,col,par){const m=add(new T.BoxGeometry(1,w,d),col,par);m.userData.set=(x0,y0,x1,y1,z=0)=>{m.scale.x=Math.hypot(x1-x0,y1-y0)||0.01;m.position.set((x0+x1)/2,(y0+y1)/2,z);m.rotation.z=Math.atan2(y1-y0,x1-x0)};return m},
     glassBox(x0,y0,x1,y1,z0,z1){const m=this.box(x0,y0,x1,y1,z0,z1,'glass');m.renderOrder=2;return m},
     board([x0,y0,x1,y1],z){this.box(x0,y0,x1,y1,z-4,z,'board');this.ground(y0)},
     ground(y){const g=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.ShadowMaterial({opacity:0.18}));g.rotation.x=-PI/2;g.position.y=y-0.5;g.receiveShadow=true;g.userData.nofit=true;root.add(g)}

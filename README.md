@@ -16,10 +16,10 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 | **Piñón-cremallera** | Giro ⇄ movimiento rectilíneo | Dientes, módulo, recorrido; al final del recorrido se para o los últimos dientes (con muelle) saltan |
 | **Tornillo-tuerca** | Giro → movimiento rectilíneo lento | Paso, número de entradas, recorrido |
 | **Cruz de Malta** | Giro continuo → giro intermitente | Número de ranuras (3–8), distancia entre ejes |
-| **Trinquete** | Vaivén de una palanca → giro en un solo sentido | Dientes, amplitud de la palanca, radio |
-| **Rueda libre** | Arrastra en un sentido, libre en el otro | Pedalear y parar, pedalear hacia atrás o irregular; rozamiento |
-| **Embrague** | Une y separa motor y salida | Pedal pisado (embragado, patinando, desembragado), carga |
-| **Caja de cambios** | Giro → giro con otra velocidad y sentido | 3, 4 o 5 marchas, marcha puesta (R, N, 1ª…) |
+| **Trinquete** | Vaivén de una palanca → giro en un solo sentido | Dientes, amplitud de la palanca, radio. Uña fija y uña de empuje con muelle |
+| **Rueda libre** | Arrastra en un sentido, libre en el otro | Bicicleta con plato, cadena y rueda. «Tú pedaleas» (arrastra el pedal), pedalear y parar, hacia atrás o irregular; rozamiento |
+| **Embrague** | Une y separa motor y salida | Pedal que se arrastra con el ratón (embragado, patinando, desembragado), diafragma, disco con estrías, carga |
+| **Caja de cambios** | Giro → giro con otra velocidad y sentido | 3, 4 o 5 marchas; palanca de cambios que se arrastra por la rejilla en H (R, N, 1ª…) |
 | **Juntas de transmisión** | Giro entre ejes no alineados | Rígida de platos (clásica), cardán, homocinética, Oldham y flexible; ángulo o desplazamiento entre ejes |
 
 En todos:
