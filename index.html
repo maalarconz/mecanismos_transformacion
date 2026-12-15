@@ -20,7 +20,8 @@ button,input,select{font:inherit;color:inherit}
 header{padding:20px max(3vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
 h1{font-size:clamp(28px,4vw,42px);line-height:1.05;margin:0}
 header p{margin:0;color:var(--mute);font-size:15px;max-width:75ch}
-nav.mechs{display:flex;flex-wrap:wrap;gap:6px;padding:8px max(3vw,16px) 4px}
+nav.mechs{display:flex;flex-wrap:wrap;gap:6px;padding:12px max(3vw,16px) 4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 nav.mechs button{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--card);border-radius:20px;cursor:pointer;font-weight:600;font-size:15px}
 nav.mechs button:hover{border-color:var(--mute)}
 nav.mechs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -73,10 +74,7 @@ table.mt tbody tr{cursor:pointer}
 </style>
 </head>
 <body>
-<header>
-  <h1>Mecanismos de transformación</h1>
-  <p>Elige un mecanismo, cambia sus medidas y míralo moverse. En rojo, el elemento motor (entrada); en azul, el que sale. Pulsa «🧊 3D» para verlo en volumen.</p>
-</header>
+<h1 class="sr">Mecanismos de transformación</h1>
 <nav class="mechs" id="mechs" aria-label="Mecanismos"></nav>
 <main>
   <section class="stage" id="stage">
