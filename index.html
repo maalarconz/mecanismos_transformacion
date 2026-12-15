@@ -451,7 +451,7 @@ def({id:'tornillo',name:'Tornillo-tuerca',sub:'Giro → movimiento rectilíneo l
     g.rect(-40,-6,0,6,C.steel);g.spinV(-46,-38,0,R+18,st.a,10,C.motor);g.text(-42,R+30,'Volante',{c:C.motor});
     if(!st.stop)g.arrow(xn-20,R+34,xn+20,R+34,C.out,true);g.text(xn,R+48,'Tuerca',{c:C.out});if(st.stop)g.text(-42,R+50,'■ Motor parado',{c:C.motor});g.dimH(-R-48,20+nl/2,20+nl/2+p.S,'recorrido = '+p.S+' mm')},
   b3(H,p,c){const{d,nl,Ls}=c,R=d/2;H.ground(-R-40);H.box(-14,-R-40,Ls+14,-R-30,-24,24,'frame');H.box(-14,-R-30,0,R+8,-16,16,'frame');H.box(Ls,-R-30,Ls+14,R+8,-16,16,'frame');
-    const sc=H.group();H.cylX(R*0.78,0,Ls,0,0,'steel',sc);for(let j=0;j<+p.k;j++)H.helixX(R-p.pas*0.22,p.pas*0.24,0,Ls,c.lead,j/(+p.k)*TAU,'steel2',sc);
+    const sc=H.group();H.cylX(R*0.78,0,Ls,0,0,'steel',sc);for(let j=0;j<+p.k;j++)H.threadX(R*0.78-0.3,R,p.pas*0.82,0,Ls,c.lead,j/(+p.k)*TAU,'steel2',sc);
     H.cylX(6,-40,0,0,0,'steel',sc);H.wheelX(R+18,-46,'motor',sc);
     const nut=H.group();H.box(-nl/2,-R-30,nl/2,R+8,-R-8,R+8,'out',nut);H.box(-nl/2-14,R+8,nl/2+14,R+16,-R-14,R+14,'out',nut);
     return{upd:st=>{sc.rotation.x=-st.a;nut.position.x=20+nl/2+st.X}}}
@@ -630,22 +630,22 @@ def({id:'trinquete',name:'Trinquete',sub:'Vaivén → giro en un solo sentido',
     {k:'R',l:'Radio de la rueda',type:'num',min:40,max:80,step:2,v:60,u:'mm'}],
   calc(p){const pa=TAU/p.Z,A=p.A*PI/360,n=Math.floor(2*A/pa+1e-9),d=2*A-n*pa,h=Math.min(p.R*0.22,pa*p.R*0.7),Rr=p.R-h;
     const r=al=>Rr+h*(1-frac(al/pa)),pts=[];for(let k=0;k<p.Z;k++){const a0=k*pa;pts.push([Rr*Math.cos(a0),Rr*Math.sin(a0)]);for(let j=0;j<=10;j++){const al=a0+pa*j/10*0.999,rr=r(al+1e-6);pts.push([rr*Math.cos(al),rr*Math.sin(al)])}}
-    const phi0=((A+PI/2)%pa+pa)%pa,hb=phi0+Math.round((1.0*PI-phi0)/pa)*pa-0.03*pa;return{pa,A,n,d,h,Rr,r,pts,phi0,hb,warn:n?'':'La palanca no recorre ni un diente: aumenta la amplitud o el número de dientes.'}},
+    const phi0=((A+PI/2)%pa+pa)%pa,hb=phi0+Math.round((1.25*PI-phi0)/pa)*pa-0.03*pa;return{pa,A,n,d,h,Rr,r,pts,phi0,hb,warn:n?'':'La palanca no recorre ni un diente: aumenta la amplitud o el número de dientes.'}},
   state(p,c,th){th=Math.abs(th);const cyc=Math.floor(th/TAU),ph=th-cyc*TAU,lam=-c.A*Math.cos(ph),f=ph<PI,adv=c.n*c.pa,phi0=c.phi0;
     const phi=phi0+cyc*adv+(f?clamp(lam+c.A-c.d,0,adv):adv);return{a:th,lam,phi,f,s:(phi-phi0)*180/PI}},
   bounds(p,c){return[-p.R-60,-p.R-40,p.R+70,p.R+75]},
   read(p,c,st,v){return{lbl:'Avance de la rueda en cada ida',big:[fmt(c.n*360/p.Z,1),'°'],facts:[['Dientes que avanza',c.n],['Paso angular',fmt(360/p.Z,1)+'°'],['Recorrido muerto de la palanca',fmt(c.d*180/PI,1)+'°'],['Palanca',st.f?'ida (empuja)':'vuelta (resbala)'],['Velocidad media',fmt(S.rpm*c.n/p.Z,2)+' rpm']],warn:c.warn}},
-  geo(p,c){const Rt=c.Rr+0.12*c.h,d=Math.max(26,p.R*0.48),hr=Math.hypot(Rt,d),dl=Math.atan2(d,Rt);return{Rt,hr,dl,Lp:d}},
-  pawl(c,g,phi,beta){const hg=[g.hr*Math.cos(beta+g.dl),g.hr*Math.sin(beta+g.dl)],t0=[g.Rt*Math.cos(beta),g.Rt*Math.sin(beta)],p0=Math.atan2(t0[1]-hg[1],t0[0]-hg[0]);
-    const tip=ps=>[hg[0]+g.Lp*Math.cos(ps),hg[1]+g.Lp*Math.sin(ps)],ok=ps=>{const[x,y]=tip(ps),r=Math.hypot(x,y);return r>=c.r(Math.atan2(y,x)-phi)-0.2&&r>=g.Rt-0.01};
-    let best=p0,br=1e9;for(let i=-60;i<=60;i++){const ps=p0+i*0.006;if(!ok(ps))continue;const[x,y]=tip(ps),r=Math.hypot(x,y);if(r<br){br=r;best=ps}}
-    return{hg,ps:best,tip:tip(best),sd:Math.sign((t0[0]-hg[0])*(-hg[1])-(t0[1]-hg[1])*(-hg[0]))||1}},
+  geo(p,c){const Rt=c.Rr+0.12*c.h,Lp=Math.max(26,p.R*0.48),gm=0.62,ra=Rt+Lp*Math.sin(gm),ta=Lp*Math.cos(gm);return{Rt,hr:Math.hypot(ra,ta),dl:Math.atan2(ta,ra),Lp}},
+  pawl(c,g,phi,beta){const hg=[g.hr*Math.cos(beta-g.dl),g.hr*Math.sin(beta-g.dl)],t0=[g.Rt*Math.cos(beta),g.Rt*Math.sin(beta)],p0=Math.atan2(t0[1]-hg[1],t0[0]-hg[0]),sd=Math.sign((t0[0]-hg[0])*(-hg[1])-(t0[1]-hg[1])*(-hg[0]))||1;
+    const sh=this.shapeP(g.Lp,sd),tip=ps=>[hg[0]+g.Lp*Math.cos(ps),hg[1]+g.Lp*Math.sin(ps)],ok=ps=>{const ca=Math.cos(ps),sa=Math.sin(ps);for(const[u,v]of sh){const x=hg[0]+u*ca-v*sa,y=hg[1]+u*sa+v*ca;if(Math.hypot(x,y)<c.r(Math.atan2(y,x)-phi)+0.3)return false}const[x,y]=tip(ps);return Math.hypot(x,y)>=g.Rt-0.01};
+    let best=p0,br=1e9;for(let i=-80;i<=80;i++){const ps=p0+i*0.006;if(!ok(ps))continue;const[x,y]=tip(ps),r=Math.hypot(x,y);if(r<br){br=r;best=ps}}
+    return{hg,ps:best,tip:tip(best),sd}},
   shapeP(L,sd){const o=[];for(let i=0;i<=10;i++){const a=PI/2+PI*i/10;o.push([6.5*Math.cos(a),6.5*Math.sin(a)])}
-    o.push([L*0.55,-5],[L-1.5,-3.4],[L+0.8,0.2],[L-3,2.6],[L*0.55,5.2],[0,6.5]);return o.map(([x,y])=>[x,-y*sd])},
+    o.push([L*0.5,-3.6],[L-1.2,-0.9],[L+0.6,0.4],[L-3,3.4],[L*0.55,6.2],[0,6.5]);return o.map(([x,y])=>[x,-y*sd])},
   drawPawl(g,q,L,anchor){const ca=Math.cos(q.ps),sa=Math.sin(q.ps),T=([x,y])=>[q.hg[0]+x*ca-y*sa,q.hg[1]+x*sa+y*ca];
     const m=T([L*0.5,-q.sd*5]);if(anchor)g.springL(anchor[0],anchor[1],m[0],m[1],5,4,C.ink);
     g.shape(this.shapeP(L,q.sd).map(T),C.brass,[],C.ink,1.2);g.circ(q.hg[0],q.hg[1],2.6,C.steel,C.ink)},
-  draw(g,p,c,st){const R=p.R,G0=this.geo(p,c),off=G0.dl-0.03*c.pa,hp=this.pawl(c,G0,st.phi,c.hb),la=st.lam+off,dp=this.pawl(c,G0,st.phi,st.lam+PI/2-0.03*c.pa);
+  draw(g,p,c,st){const R=p.R,G0=this.geo(p,c),off=-G0.dl-0.03*c.pa,hp=this.pawl(c,G0,st.phi,c.hb),la=st.lam+off,dp=this.pawl(c,G0,st.phi,st.lam+PI/2-0.03*c.pa);
     g.fixed(-R-34,-R-34,R+24,-R-22);g.rect(-8,-R-22,8,0,C.steel2);
     const pv=hp.hg;g.fixed(pv[0]-5,-R-22,pv[0]+5,pv[1]);
     const hm=[(hp.hg[0]+hp.tip[0])/2,(hp.hg[1]+hp.tip[1])/2],hn=Math.hypot(...hm),ha=[hm[0]*(hn+16)/hn,hm[1]*(hn+16)/hn];g.fixed(ha[0]-4,ha[1]-4,ha[0]+4,ha[1]+4);g.line([ha,[pv[0],ha[1]]],C.mute,2);
@@ -655,7 +655,7 @@ def({id:'trinquete',name:'Trinquete',sub:'Vaivén → giro en un solo sentido',
     this.drawPawl(g,hp,G0.Lp,ha);this.drawPawl(g,dp,G0.Lp,da);g.circ(da[0],da[1],2,C.ink);
     const o=[];for(let i=0;i<=30;i++){const a=PI/2+off-c.A+2*c.A*i/30;o.push([(R+62)*Math.cos(a),(R+62)*Math.sin(a)])}g.line(o,C.motor,1.5,[5,4]);
     g.text(tipL[0]*1.12,tipL[1]*1.12+12,'Palanca',{c:C.motor});g.text(pv[0]-12,pv[1]-16,'Uña fija',{al:'right'});g.text(dp.hg[0]+12,dp.hg[1]+16,'Uña de empuje',{al:'left',sz:12});g.text(R*0.7+12,-R*0.75,'Rueda',{al:'left',c:C.out})},
-  b3(H,p,c){const R=p.R,G0=this.geo(p,c),off=G0.dl-0.03*c.pa;H.board(this.bounds(p,c),-30);H.box(-R-34,-R-34,R+24,-R-22,-30,16,'frame');H.box(-8,-R-22,8,-6,-30,-14,'steel2');
+  b3(H,p,c){const R=p.R,G0=this.geo(p,c),off=-G0.dl-0.03*c.pa;H.board(this.bounds(p,c),-30);H.box(-R-34,-R-34,R+24,-R-22,-30,16,'frame');H.box(-8,-R-22,8,-6,-30,-14,'steel2');
     const w=H.group();H.ext(c.pts,12,[[0,0,5]],0,'out',w);H.cylZ(5,-30,22,0,0,'steel',w);
     const lv=H.group();H.ext(linkPts(0,0,0,R+50,10,7),6,[[0,0,5]],-13,'motor',lv);H.cylZ(6,-16,24,0,R+50,'steel2',lv);H.cylZ(2,-16,3,0,G0.hr+18,'steel',lv);
     const h0=this.pawl(c,G0,c.phi0,c.hb),d0=this.pawl(c,G0,c.phi0,PI/2-0.03*c.pa),pv=h0.hg;H.box(pv[0]-5,-R-22,pv[0]+5,pv[1],-30,-7,'frame');H.cylZ(2.6,-7,7,pv[0],pv[1],'steel');
@@ -1041,6 +1041,10 @@ function init3D(T,OrbitControls,RoomEnvironment){
     tubeY(ri,ro,y0,y1,x,z,col,par){const g=this.tube(ri,ro,Math.abs(y1-y0));g.rotateX(PI/2);const m=add(g,col,par);m.position.set(x,(y0+y1)/2,z);return m},
     spring(R,r,turns,col){const pts=[];const N=turns*24;for(let i=0;i<=N;i++){const a=i/24*TAU;pts.push(new T.Vector3(R*Math.cos(a),i/N*40,R*Math.sin(a)))}
       const g=new T.TubeGeometry(new T.CatmullRomCurve3(pts),N,r,6);g.scale(1,1/40,1);return add(g,col)},
+    threadX(r0,r1,w,x0,x1,lead,ph,col,par){const turns=(x1-x0)/lead,N=Math.ceil(turns*48),pos=[],P=(x,r,a)=>[x,r*Math.cos(a),r*Math.sin(a)];
+      for(let i=0;i<N;i++){const q=[i/N,(i+1)/N].map(t=>{const a=ph+t*turns*TAU,x=x0+t*(x1-x0);return[P(x-w/2,r0,a),P(x,r1,a),P(x+w/2,r0,a)]});
+        for(const[k,l]of[[0,1],[1,2]])pos.push(...q[0][k],...q[0][l],...q[1][k],...q[0][l],...q[1][l],...q[1][k])}
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();const m=add(g,col,par);m.material=m.material.clone();m.material.side=T.DoubleSide;m.material.flatShading=true;return m},
     helixX(R,r,x0,x1,lead,ph,col,par){const turns=(x1-x0)/lead,N=Math.ceil(turns*20),pts=[];for(let i=0;i<=N;i++){const t=i/N,a=ph+t*turns*TAU;pts.push(new T.Vector3(x0+t*(x1-x0),R*Math.cos(a),R*Math.sin(a)))}
       return add(new T.TubeGeometry(new T.CatmullRomCurve3(pts),N*2,r,6),col,par)},
     wheelX(R,x,col,par){const t=new T.TorusGeometry(R,4,12,48);t.rotateY(PI/2);const m=add(t,col,par);m.position.x=x;for(let k=0;k<3;k++){const b=this.box(x-2.5,0,x+2.5,R,-2.5,2.5,col,par);b.rotation.x=k*TAU/3;b.position.set(x,0,0);b.geometry.translate(0,R/2,0)}
