@@ -247,13 +247,13 @@ def({id:'leva',fitk:p=>p.tipo,name:'Levas-Excéntricas',sub:'Giro → movimiento
     else if(p.seg==='plano')g.rect(-R-4,y,R+4,y+6,C.out);else g.shape([[0,y],[-7,y+12],[7,y+12]],C.out);
     this.camDraw(g,p,c,st);
     const xd=R+52;g.dimV(xd,c.y0,c.y1,'h = '+fmt(c.h)+' mm');g.line([[6,y],[xd,y]],C.out,1.2,[4,4]);g.circ(xd,y,3.5,C.out,null);
-    g.text(-50,(yc+top)/2,'Muelle',{al:'right'});g.text(-40,G0+11,'Guía',{al:'right'});g.text(10,(G0+22+yc)/2,'Seguidor',{al:'left',c:C.out})},
+    g.text(-50,(yc+top)/2,'Muelle',{al:'right'});g.text(-40,G0+11,'Guía',{al:'right'});g.text(10,((p.seg==='rodillo'?y+2*rr:y+12)+G0)/2,'Seguidor',{al:'left',c:C.out})},
   drawA(g,p,c,st){const[px,py]=c.P,m=0.4,mx=px+(st.cx-px)*m,my=py+(st.cy-py)*m,ax=px-c.La*m,ay=py+70;
     g.fixed(px-14,py-34,px+14,py-26);g.rect(px-6,py-26,px+6,py,C.steel2);g.fixed(ax-24,ay,ax+24,ay+9);g.springL(mx,my,ax,ay,22,7);
     this.camDraw(g,p,c,st);
     g.shape(linkPts(px,py,st.cx,st.cy,9,7),C.out);g.circ(st.cx,st.cy,c.rr,C.steel);g.circ(st.cx,st.cy,2.5,C.ink);g.circ(px,py,4.5,C.steel);
     const o=[];for(let i=0;i<=30;i++){const a=c.pmin+(c.pmax-c.pmin)*i/30;o.push([px+(c.La+c.rr+10)*Math.cos(a),py+(c.La+c.rr+10)*Math.sin(a)])}g.line(o,C.out,2,[5,4]);
-    g.text(px,py-46,'Eje del balancín',{});g.text(st.cx-c.rr-8,st.cy-c.rr-8,'Balancín',{al:'right',c:C.out});g.text(ax+30,ay+4,'Muelle',{al:'left'})},
+    g.text(px,py-46,'Eje del balancín',{});{const qx=px+(st.cx-px)*0.76,qy=py+(st.cy-py)*0.76,dl=Math.hypot(st.cx-px,st.cy-py);let nx=-(st.cy-py)/dl,ny=(st.cx-px)/dl;if(nx*qx+ny*qy<0){nx=-nx;ny=-ny}g.text(qx+nx*16,qy+ny*16-4,'Balancín',{c:C.out})};g.text(ax+30,ay+4,'Muelle',{al:'left'})},
   drawT(g,p,c,st){const R=p.R0,Ld=c.Ld,x=st.x;
     for(const s of[-1,1])g.fixed(s*(Ld/2+30)-8,-R-34,s*(Ld/2+30)+8,6),g.fixed(s*(Ld/2+30)-20,-R-40,s*(Ld/2+30)+20,-R-30);
     g.rect(-Ld/2-50,-6,Ld/2+40,6,C.steel);g.rect(-Ld/2,-R,Ld/2,R,C.brass);
@@ -321,7 +321,7 @@ def({id:'biela',name:'Biela-manivela',sub:'Giro ⇄ movimiento rectilíneo alter
   read(p,c,st,v){return{lbl:'Carrera del émbolo',big:[fmt(c.mx-c.mn),'mm'],facts:[['Manivela r',fmt(p.r,0)+' mm'],['Biela L',fmt(c.L,0)+' mm'],['Relación L / r',fmt(c.L/p.r,2)],['Posición del émbolo',fmt(st.s)+' mm'],['Velocidad del émbolo',fmt(v,0)+' mm/s'],['Volumen barrido',fmt(PI*p.D*p.D/4*(c.mx-c.mn)/1000,1)+' cm³']],warn:c.warn}},
   draw(g,p,c,st){const R=p.D/2,pl=p.D*0.9,x0=c.mn-pl*0.3-12,x1=c.mx+pl*0.7+8;
     g.fixed(x0,p.e+R,x1+10,p.e+R+8);g.fixed(x0,p.e-R-8,x1+10,p.e-R);g.fixed(x1,p.e-R,x1+10,p.e+R);g.fixed(-p.r-22,-p.r-34,p.r+22,-p.r-22);g.rect(-8,-p.r-22,8,0,C.steel2);
-    const pc=p.motor==='embolo'?C.motor:C.out;g.rect(st.x-pl*0.3,p.e-R+0.5,st.x+pl*0.7,p.e+R-0.5,pc,C.ink,1.2,0.85);
+    const pc=p.motor==='embolo'?C.motor:C.out;g.rect(st.x-pl*0.3,p.e-R+0.5,st.x+pl*0.7,p.e+R-0.5,pc,C.ink,1.2,0.85);{const w=Math.max(1.6,p.D*0.035);for(const k of[0.1,0.19]){const xr=st.x+pl*0.7-k*p.D;g.rect(xr-w/2,p.e-R+0.5,xr+w/2,p.e+R-0.5,C.ink,null,1,0.8)}}
     g.shape(linkPts(0,0,st.px,st.py,Math.max(11,p.r*0.4),9),C.brass,[[0,0,6]]);g.circ(0,0,6,C.steel);
     g.shape(linkPts(st.px,st.py,st.x,p.e,9,7),C.steel);g.circ(st.x,p.e,4,C.steel2);g.circ(st.px,st.py,4.5,C.steel2);
     
@@ -332,7 +332,7 @@ def({id:'biela',name:'Biela-manivela',sub:'Giro ⇄ movimiento rectilíneo alter
     const cyl=H.tubeX(R+1,R+7,x0,x1,p.e,0,'glass');H.box(x1,p.e-R-7,x1+10,p.e+R+7,-R-7,R+7,'frame');H.box(x0,p.e-R-7,x1,p.e-R-4,-30,-R+2,'frame');
     const cr=H.group();H.ext(linkPts(0,0,p.r,0,Math.max(11,p.r*0.4),9),8,[],-10,'brass',cr);H.cylZ(4.5,-14,6,p.r,0,'steel2',cr);H.cylZ(5,-30,-6,0,0,'steel',cr);
     const rod=H.group();H.ext(linkPts(0,0,c.L,0,9,7),6,[],0,'steel',rod);
-    const pis=H.group();H.cylX(R-0.5,-pl*0.3,pl*0.7,0,0,p.motor==='embolo'?'motor':'out',pis);H.cylZ(4,-R+1,R-1,0,0,'steel2',pis);
+    const pis=H.group();H.cylX(R-0.5,-pl*0.3,pl*0.7,0,0,p.motor==='embolo'?'motor':'out',pis);for(const k of[0.1,0.19]){const gr=new H.T.CylinderGeometry(R-0.1,R-0.1,Math.max(1.6,p.D*0.035),40);gr.rotateZ(PI/2);H.add(gr,'dark',pis).position.x=pl*0.7-k*p.D}H.cylZ(4,-R+1,R-1,0,0,'steel2',pis);
     return{upd:st=>{cr.rotation.z=st.a;rod.position.set(st.px,st.py,0);rod.rotation.z=Math.atan2(p.e-st.py,st.x-st.px);pis.position.set(st.x,p.e,0)}}}
 });
 
@@ -356,7 +356,7 @@ def({id:'ciguenal',name:'Cigüeñal',sub:'Giro ⇄ vaivén de varios émbolos',
     g.fixed(-sp/2-8,yt,xn+sp/2+8,yt+10);
     {const ed=[-sp/2-20];xs.forEach(x=>{ed.push(x-pw/2-6,x+pw/2+6)});ed.push(xn+sp/2+20);for(let k=0;k<ed.length;k+=2)g.rect(ed[k],-7,ed[k+1],7,C.steel)}g.spinV(xn+sp/2+20,xn+sp/2+32,0,p.r+22,st.a,10,C.steel);
     st.cyl.forEach((q,i)=>{const x=xs[i];for(const s of[-1,1]){const wx=x+s*(pw/2+3);g.rect(wx-3,Math.min(0,q.y)-11,wx+3,Math.max(0,q.y)+11,C.brass)}g.rect(x-pw/2,q.y-6,x+pw/2,q.y+6,C.brass)});
-    st.cyl.forEach((q,i)=>{const x=xs[i];g.rect(x-7,q.y,x+7,q.py,C.steel);g.circ(x,q.y,7,C.steel);g.rect(x-R+1,q.py-p.D*0.25,x+R-1,q.py+p.D*0.45,C.out,C.ink,1.2,0.85);g.circ(x,q.py,3.5,C.steel2);
+    st.cyl.forEach((q,i)=>{const x=xs[i];g.rect(x-7,q.y,x+7,q.py,C.steel);g.circ(x,q.y,7,C.steel);g.rect(x-R+1,q.py-p.D*0.25,x+R-1,q.py+p.D*0.45,C.out,C.ink,1.2,0.85);{const w=Math.max(1.6,p.D*0.035);for(const k of[0.1,0.19]){const yr=q.py+p.D*0.45-k*p.D;g.rect(x-R+1,yr-w/2,x+R-1,yr+w/2,C.ink,null,1,0.8)}}g.circ(x,q.py,3.5,C.steel2);
       g.text(x,yt+22,'Cilindro '+(i+1),{c:C.ink})});
     g.text(xn+sp/2+26,-p.r-34,'Volante',{})},
   b3(H,p,c){const{L,sp,pw,xs}=c,R=p.D/2,yb=L-p.r-p.D*0.25-6,yt=L+p.r+p.D*0.45+6,xn=xs[c.n-1];H.ground(-p.r-36);
@@ -365,7 +365,7 @@ def({id:'ciguenal',name:'Cigüeñal',sub:'Giro ⇄ vaivén de varios émbolos',
     const cr=H.group();{const ed=[-sp/2-20];xs.forEach(x=>{ed.push(x-pw/2-6,x+pw/2+6)});ed.push(xn+sp/2+20);for(let k=0;k<ed.length;k+=2)H.cylX(7,ed[k],ed[k+1],0,0,'steel',cr)}H.cylX(p.r+22,xn+sp/2+20,xn+sp/2+32,0,0,'steel',cr);H.cylX(5,-sp/2-40,-sp/2-20,0,0,'motor',cr);
     c.ph.forEach((f,i)=>{const w=H.group(cr);w.rotation.x=f;const x=xs[i];for(const s of[-1,1]){const wx=x+s*(pw/2+3);H.box(wx-3,-14,wx+3,p.r+11,-12,12,'brass',w)}H.cylX(6,x-pw/2,x+pw/2,p.r,0,'brass',w)});
     const rods=[],pis=[];xs.forEach(x=>{const o=H.group(),inn=H.group(o);inn.rotation.y=PI/2;H.ext(linkPts(0,0,0,L,10,7),12,[],0,'steel',inn);rods.push(o);
-      const pg=H.group();H.cylY(R-1,-p.D*0.25,p.D*0.45,0,0,'out',pg);pis.push(pg)});
+      const pg=H.group();H.cylY(R-1,-p.D*0.25,p.D*0.45,0,0,'out',pg);for(const k of[0.1,0.19]){const w=Math.max(1.6,p.D*0.035),y=p.D*0.45-k*p.D;H.cylY(R-0.6,y-w/2,y+w/2,0,0,'dark',pg)}pis.push(pg)});
     return{upd:st=>{cr.rotation.x=st.a;st.cyl.forEach((q,i)=>{rods[i].position.set(xs[i],q.y,q.z);rods[i].rotation.x=Math.atan2(-q.z,q.py-q.y);pis[i].position.set(xs[i],q.py,0)})}}}
 });
 
