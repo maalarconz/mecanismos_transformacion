@@ -703,7 +703,7 @@ def({id:'ruedalibre',name:'Rueda libre',sub:'Arrastra en un sentido, gira libre 
     g.shape(circPts(108,120),'#3c4046',[circPts(98,120)],C.ink,1);g.shape(circPts(99,120),C.steel2,[circPts(95,120)],C.ink,0.8);
     g.shape(rotPts(sp,st.a1),C.motor,[circPts(c.Ro,96)],C.ink,1,0.92);g.circ(0,0,c.Ro,null,C.ink);
     g.shape(rotPts(c.ramp,st.a2),C.out,[[0,0,7]],C.ink,1);
-    const f=st.lock?0.86:0.55,rr=(c.Ro-(c.ri+c.rh*f))/2,rc=c.Ro-rr;
+    const f=st.lock?0.86:0.55,rr=(c.Ro-(c.ri+c.rh*0.86))/2,rc=st.lock?c.Ro-rr:c.ri+c.rh*f+rr;
     for(let k=0;k<c.n;k++){const a=st.a2+(k+f)*TAU/c.n,a0=st.a2+(k+0.08)*TAU/c.n,ac=a-rr/rc*1.05;g.springL((rc-1)*Math.cos(a0),(rc-1)*Math.sin(a0),rc*Math.cos(ac),rc*Math.sin(ac),3.2,3,C.ink);
       g.circ(rc*Math.cos(a),rc*Math.sin(a),rr-0.3,st.lock?C.brass:C.steel)}
     g.circ(0,0,7,C.steel);
@@ -723,7 +723,7 @@ def({id:'ruedalibre',name:'Rueda libre',sub:'Arrastra en un sentido, gira libre 
     const cr=H.group(null,c.cx,0,0);H.ext(gearPts(27,c.m),6,[[0,0,c.r2-14]],0,'steel2',cr);for(let k=0;k<5;k++){const b=H.box(-2.5,0,2.5,c.r2-12,-2,2,'steel2',cr);b.geometry.translate(0,(c.r2-12)/2,0);b.position.set(0,0,0);b.rotation.z=k*TAU/5}
     H.cylZ(6,-30,12,0,0,'steel',cr);const arm=H.group(cr);H.ext(linkPts(0,0,c.cr,0,11,7),6,[[0,0,5]],12,'dark',arm);H.box(c.cr-13,-5,c.cr+13,5,16,44,'brass',arm);
     const pts=c.path.slice(0,-1).map(([x,y])=>new H.T.Vector3(x,y,0));H.add(new H.T.TubeGeometry(new H.T.CatmullRomCurve3(pts,true),400,2.6,6,true),'dark');
-    return{upd:st=>{s.rotation.z=st.a1;o.rotation.z=st.a2;cr.rotation.z=st.a1*c.rs/c.r2;const f=st.lock?0.86:0.55,rr=(c.Ro-(c.ri+c.rh*f))/2,rc=c.Ro-rr;rl.forEach((m,k)=>{const a=st.a2+(k+f)*TAU/c.n;m.position.set(rc*Math.cos(a),rc*Math.sin(a),0);m.scale.set(rr/4,rr/4,1)})}}}
+    return{upd:st=>{s.rotation.z=st.a1;o.rotation.z=st.a2;cr.rotation.z=st.a1*c.rs/c.r2;const f=st.lock?0.86:0.55,rr=(c.Ro-(c.ri+c.rh*0.86))/2,rc=st.lock?c.Ro-rr:c.ri+c.rh*f+rr;rl.forEach((m,k)=>{const a=st.a2+(k+f)*TAU/c.n;m.position.set(rc*Math.cos(a),rc*Math.sin(a),0);m.scale.set(rr/4,rr/4,1)})}}}
 });
 
 // ===== Embrague =====
