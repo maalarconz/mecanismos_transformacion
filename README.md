@@ -12,7 +12,7 @@ Simulador web de mecanismos que transforman el movimiento. Funciona en el navega
 | **Biela-manivela** | Giro ⇄ vaivén | Elemento motor (manivela o émbolo), radio de manivela, longitud de biela, diámetro del émbolo, descentrado |
 | **Cigüeñal** | Giro ⇄ vaivén de varios émbolos | 1, 2, 3, 4 o 6 cilindros, radio del codo, biela, diámetro (calcula la cilindrada) |
 | **Manivela-biela-manivela** | Giro → giro o balanceo | Paralelas (distancia entre ejes, radio y diámetro de los discos) o cuadrilátero (manivela-balancín o doble manivela); los controles solo admiten medidas que cumplen la ley de Grashof |
-| **Yugo escocés** | Giro → vaivén armónico | Variante (tetón y ranura o excéntrica de marco), radio r |
+| **Yugo escocés** | Giro → vaivén armónico | Variante (yugo o marco con excéntrica), radio r desde 0 |
 | **Piñón-cremallera** | Giro ⇄ movimiento rectilíneo | Dientes, módulo, recorrido; al final del recorrido se para o los últimos dientes (con muelle) saltan |
 | **Tornillo-tuerca** | Giro → movimiento rectilíneo lento | Paso, número de entradas, recorrido |
 | **Cruz de Malta** | Giro continuo → giro intermitente | Número de ranuras (3–8), distancia entre ejes |
