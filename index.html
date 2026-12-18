@@ -247,7 +247,7 @@ def({id:'leva',fitk:p=>p.tipo,name:'Levas-Excéntricas',sub:'Giro → movimiento
     else if(p.seg==='plano')g.rect(-R-4,y,R+4,y+6,C.out);else g.shape([[0,y],[-7,y+12],[7,y+12]],C.out);
     this.camDraw(g,p,c,st);
     const xd=R+52;g.dimV(xd,c.y0,c.y1,'h = '+fmt(c.h)+' mm');g.line([[6,y],[xd,y]],C.out,1.2,[4,4]);g.circ(xd,y,3.5,C.out,null);
-    g.text(-50,(yc+top)/2,'Muelle',{al:'right'});g.text(-40,G0+11,'Guía',{al:'right'});g.text(12,yc+30,'Seguidor',{al:'left',c:C.out})},
+    g.text(-50,(yc+top)/2,'Muelle',{al:'right'});g.text(-40,G0+11,'Guía',{al:'right'});g.text(10,(G0+22+yc)/2,'Seguidor',{al:'left',c:C.out})},
   drawA(g,p,c,st){const[px,py]=c.P,m=0.4,mx=px+(st.cx-px)*m,my=py+(st.cy-py)*m,ax=px-c.La*m,ay=py+70;
     g.fixed(px-14,py-34,px+14,py-26);g.rect(px-6,py-26,px+6,py,C.steel2);g.fixed(ax-24,ay,ax+24,ay+9);g.springL(mx,my,ax,ay,22,7);
     this.camDraw(g,p,c,st);
